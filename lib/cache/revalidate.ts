@@ -118,3 +118,31 @@ export function revalidateSpaceEvent(slug?: string) {
   }
 }
 
+export function revalidatePackage(params?: {
+  slug?: string | null;
+  subjectSlug?: string | null;
+  packageId?: string | null;
+}) {
+  try {
+    revalidatePath("/materials");
+    revalidatePath("/subjects");
+    if (params?.subjectSlug) {
+      revalidatePath(`/subjects/${params.subjectSlug}`);
+    }
+    if (params?.slug) {
+      revalidatePath(`/packages/${params.slug}`);
+      revalidatePath(`/api/packages/${params.slug}`);
+      revalidatePath(`/api/packages/${params.slug}/flyer`);
+      revalidatePath(`/api/packages/${params.slug}/og`);
+    }
+    revalidatePath("/admin/dashboard");
+    revalidatePath("/admin/dashboard/packages");
+    if (params?.packageId) {
+      revalidatePath(`/admin/dashboard/packages/${params.packageId}/edit`);
+      revalidatePath(`/admin/dashboard/packages/${params.packageId}/preview`);
+    }
+  } catch (err) {
+    console.warn("revalidatePackage failed:", err);
+  }
+}
+

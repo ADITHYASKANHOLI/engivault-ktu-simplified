@@ -236,7 +236,7 @@ export interface SiteSettings {
 
 export interface SearchResultItem {
   id: string;
-  type: "subject" | "module" | "lesson" | "material";
+  type: "subject" | "module" | "lesson" | "material" | "package";
   title: string;
   description?: string | null;
   url: string;
@@ -254,6 +254,62 @@ export interface SearchResultItem {
   semester?: number;
   duration_seconds?: number;
   file_type?: string;
+  material_count?: number;
+  cover_image_url?: string | null;
+}
+
+/**
+ * FOLE PACKAGES — Curated Study Material Package Management System
+ */
+export type MaterialPackageStatus = "draft" | "published" | "archived";
+
+export interface PackageMaterialItem {
+  id: string; // junction id
+  package_id: string;
+  material_id: string;
+  display_order: number;
+  added_at: string;
+  material?: Material;
+  is_eligible_for_public?: boolean;
+  ineligible_reason?: string | null;
+}
+
+export interface MaterialPackage {
+  id: string;
+  subject_id: string;
+  title: string;
+  slug: string;
+  description?: string | null;
+  cover_image_path?: string | null;
+  cover_image_alt?: string | null;
+  cover_image_width?: number | null;
+  cover_image_height?: number | null;
+  status: MaterialPackageStatus;
+  version: number;
+  created_by?: string | null;
+  created_at: string;
+  updated_at: string;
+  published_at?: string | null;
+  archived_at?: string | null;
+  deleted_at?: string | null;
+  // Computed dynamically from eligible/associated records
+  material_count: number;
+  published_material_count?: number;
+  total_file_size: number;
+  known_size_count?: number;
+  // Joined academic & material relations
+  subject?: Subject;
+  materials?: Material[];
+  package_materials?: PackageMaterialItem[];
+  cover_preview_url?: string | null;
+  og_image_url?: string | null;
+}
+
+export interface MaterialPackageMetrics {
+  total: number;
+  published: number;
+  draft: number;
+  archived: number;
 }
 
 /**

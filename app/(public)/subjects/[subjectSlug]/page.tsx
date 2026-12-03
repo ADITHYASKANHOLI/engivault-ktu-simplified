@@ -1,10 +1,17 @@
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, BookOpen, Layers, Video, FileText, ArrowLeft } from "lucide-react";
-import { getSubjectBySlug, getModulesForSubject, getLessonsForModule, getMaterialsForSubject } from "@/lib/queries";
+import { ChevronRight, BookOpen, Layers, Video, FileText, ArrowLeft, Package } from "lucide-react";
+import {
+  getSubjectBySlug,
+  getModulesForSubject,
+  getLessonsForModule,
+  getMaterialsForSubject,
+  getPublishedPackagesForSubject,
+} from "@/lib/queries";
 import { LessonRow } from "@/components/lessons/LessonRow";
 import { CatalogMaterialCard } from "@/components/materials/CatalogMaterialCard";
+import { PackageCard } from "@/components/packages/PackageCard";
 
 export const dynamic = "force-dynamic";
 
@@ -31,9 +38,10 @@ export default async function SubjectDetailPage({ params }: SubjectDetailPagePro
     notFound();
   }
 
-  const [modules, subjectMaterials] = await Promise.all([
+  const [modules, subjectMaterials, subjectPackages] = await Promise.all([
     getModulesForSubject(subject.id),
     getMaterialsForSubject(subject.id),
+    getPublishedPackagesForSubject(subject.id).catch(() => []),
   ]);
 
   const modulesWithLessons = await Promise.all(
@@ -175,6 +183,36 @@ export default async function SubjectDetailPage({ params }: SubjectDetailPagePro
             ))
           )}
         </div>
+
+        {/* Subject Curated Study Packages Section */}
+        {subjectPackages.length > 0 && (
+          <div className="mt-14 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+              <div>
+                <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                  <Package className="w-5 h-5 text-emerald-600" />
+                  <span>Study Material Packages</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Complete curated exam &amp; module resource bundles organized for {subject.title}.
+                </p>
+              </div>
+              <Link
+                href={`/materials?view=packages&subject=${subject.slug}`}
+                className="min-h-[40px] sm:min-h-0 text-xs font-bold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1 shrink-0"
+              >
+                <span>View packages in catalog</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              {subjectPackages.map((pkg) => (
+                <PackageCard key={pkg.id} pkg={pkg} />
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Subject Study Materials Section */}
         {subjectMaterials.length > 0 && (

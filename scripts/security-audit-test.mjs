@@ -385,6 +385,93 @@ await test("CSP enables camera=(self) for QR scanner and preserves YouTube & Sup
   );
 });
 
+// -----------------------------------------------------------------------------
+// 7. FOLE PACKAGES AUTHORIZATION, UPLOAD HARDENING & PUBLIC ISOLATION
+// -----------------------------------------------------------------------------
+console.log("\n--- 7. FOLE PACKAGES SECURITY & ISOLATION CHECKS ---");
+
+const PACKAGE_ADMIN_ROUTES = [
+  "app/api/admin/packages/route.ts",
+  "app/api/admin/packages/eligible-materials/route.ts",
+  "app/api/admin/packages/flyer/route.ts",
+  "app/api/admin/packages/[id]/route.ts",
+  "app/api/admin/packages/[id]/materials/route.ts",
+  "app/api/admin/packages/[id]/reorder/route.ts",
+  "app/api/admin/packages/[id]/status/route.ts",
+  "app/api/admin/packages/[id]/duplicate/route.ts",
+  "app/api/admin/packages/[id]/flyer/route.ts",
+];
+
+await test("All Admin Package API routes enforce getAdminSession(), nodejs runtime, and CSRF checks on mutations", () => {
+  for (const relPath of PACKAGE_ADMIN_ROUTES) {
+    const code = fs.readFileSync(relPath, "utf-8");
+    assert.ok(code.includes("getAdminSession()"), `${relPath} must check getAdminSession()`);
+    assert.ok(code.includes('export const runtime = "nodejs"'), `${relPath} must export runtime = "nodejs"`);
+    if (
+      code.includes("export async function POST") ||
+      code.includes("export async function PATCH") ||
+      code.includes("export async function DELETE") ||
+      code.includes("export const PATCH")
+    ) {
+      assert.ok(code.includes("isSafeOrigin(request)"), `${relPath} must check isSafeOrigin(request) on mutations`);
+    }
+  }
+});
+
+await test("Public Package API endpoints enforce published-only visibility, safe headers, and reject draft/archived leaks", () => {
+  const pubList = fs.readFileSync("app/api/packages/route.ts", "utf-8");
+  const pubDetail = fs.readFileSync("app/api/packages/[slug]/route.ts", "utf-8");
+  const pubFlyer = fs.readFileSync("app/api/packages/[slug]/flyer/route.ts", "utf-8");
+  const pubOg = fs.readFileSync("app/api/packages/[slug]/og/route.tsx", "utf-8");
+  const adminFlyer = fs.readFileSync("app/api/admin/packages/[id]/flyer/route.ts", "utf-8");
+
+  for (const [label, code] of [
+    ["public detail", pubDetail],
+    ["public flyer", pubFlyer],
+    ["public og", pubOg],
+  ]) {
+    assert.ok(code.includes("getPublishedPackageBySlug("), `${label} must only resolve via getPublishedPackageBySlug()`);
+  }
+
+  assert.ok(pubList.includes("getPublishedPackagesForCatalog("), "Public packages list must call getPublishedPackagesForCatalog()");
+  assert.ok(pubFlyer.includes('"X-Content-Type-Options": "nosniff"'), "Public flyer must include X-Content-Type-Options: nosniff");
+  assert.ok(adminFlyer.includes("no-store") && adminFlyer.includes("nosniff"), "Admin flyer must disable public caching and include nosniff");
+});
+
+await test("Cover flyer upload endpoint and validator reject SVG, polyglots, path traversal, and invalid dimensions", () => {
+  const uploadRoute = fs.readFileSync("app/api/admin/upload/route.ts", "utf-8");
+  const flyerValidator = fs.readFileSync("lib/packages/flyer.ts", "utf-8");
+  const spaceFlyerValidator = fs.readFileSync("lib/space/flyer.ts", "utf-8");
+  const magicBytes = fs.readFileSync("lib/security/magic-bytes.ts", "utf-8");
+
+  assert.ok(uploadRoute.includes("engivault-package-covers") && uploadRoute.includes("validatePackageFlyerBuffer"), "Upload route must run validatePackageFlyerBuffer for package covers");
+  assert.ok(
+    flyerValidator.includes('headText.startsWith("<svg")') &&
+      flyerValidator.includes("validateFlyerBuffer(buffer)") &&
+      flyerValidator.includes("MAX_PACKAGE_FLYER_PIXELS") &&
+      spaceFlyerValidator.includes("parsePngDimensions") &&
+      spaceFlyerValidator.includes("parseJpegDimensions") &&
+      spaceFlyerValidator.includes("parseWebpDimensions"),
+    "Flyer validator must check exact binary image headers and decoded pixel bounds"
+  );
+  assert.ok(magicBytes.includes("image/png") && magicBytes.includes("image/jpeg") && magicBytes.includes("image/webp"), "Magic bytes whitelist supports PNG/JPEG/WebP only");
+});
+
+await test("Package migration 017 closes privilege escalation on RPCs, storage, and package_materials RLS", () => {
+  const sql = fs.readFileSync("supabase/migrations/017_fole_packages.sql", "utf-8");
+
+  assert.ok(sql.includes("alter table public.material_packages enable row level security"), "RLS must be enabled on material_packages");
+  assert.ok(sql.includes("alter table public.package_materials enable row level security"), "RLS must be enabled on package_materials");
+  assert.ok(sql.includes("security definer") && sql.includes("set search_path = public, app_private, pg_temp"), "RPCs must pin search_path cleanly");
+  assert.ok(
+    sql.includes("revoke all on function public.rpc_package_add_materials(uuid, uuid[], integer) from public, anon, authenticated") &&
+      sql.includes("revoke all on function public.rpc_package_reorder_materials(uuid, uuid[], integer) from public, anon, authenticated") &&
+      sql.includes("revoke all on function public.rpc_package_publish(uuid, uuid[], integer) from public, anon, authenticated") &&
+      sql.includes("grant execute on function public.rpc_package_publish(uuid, uuid[], integer) to service_role"),
+    "Client roles must not be granted execute on package mutation RPCs"
+  );
+});
+
 console.log("\n=================================================");
 console.log(`📊 SECURITY AUDIT RESULTS: ${passed} PASSED | ${failed} FAILED`);
 console.log("=================================================\n");

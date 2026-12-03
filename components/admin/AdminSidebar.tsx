@@ -10,6 +10,7 @@ import {
   Layers,
   Video,
   FileText,
+  Package,
   UploadCloud,
   Activity,
   Settings,
@@ -84,6 +85,7 @@ export function AdminSidebar({ mobileOpen = false, onCloseMobile }: AdminSidebar
         { label: "Modules", href: "/admin/dashboard/modules", icon: Layers },
         { label: "Lessons", href: "/admin/dashboard/lessons", icon: Video },
         { label: "Materials", href: "/admin/dashboard/materials", icon: FileText },
+        { label: "Packages", href: "/admin/dashboard/packages", icon: Package },
       ],
     },
     {
@@ -160,7 +162,10 @@ export function AdminSidebar({ mobileOpen = false, onCloseMobile }: AdminSidebar
               {grp.group}
             </div>
             {grp.items.map((item) => {
-              const active = pathname === item.href;
+              const active =
+                pathname === item.href ||
+                (item.href === "/admin/dashboard/packages" &&
+                  pathname.startsWith("/admin/dashboard/packages"));
               const Icon = item.icon;
               return (
                 <Link
