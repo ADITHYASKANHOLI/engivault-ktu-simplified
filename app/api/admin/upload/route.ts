@@ -5,6 +5,16 @@ import { uploadAuthorizeSchema } from "@/lib/validation/schemas";
 import { createAdminClient, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/queries";
 import {
+  saveFallbackPackageCoverAsset,
+  getFallbackPackageCoverAsset,
+} from "@/lib/queries/fallback-store";
+import { safeDeletePackageCoverIfUnreferenced } from "@/lib/queries/packages";
+import {
+  validatePackageFlyerBuffer,
+  MAX_PACKAGE_FLYER_BYTES,
+  PACKAGE_FLYER_BUCKET,
+} from "@/lib/packages/flyer";
+import {
   validateImageBytes,
   validateMaterialBytes,
   validateVideoBytes,
@@ -15,6 +25,7 @@ const ALLOWED_BUCKETS = [
   "engivault-materials",
   "engivault-thumbnails",
   "engivault-branding",
+  "engivault-package-covers",
 ] as const;
 
 export const runtime = "nodejs";
@@ -79,6 +90,8 @@ export async function POST(request: NextRequest) {
       const buffer = Buffer.from(arrayBuffer);
 
       // Binary Magic Bytes Validation & Size Constraints
+      let coverDimensions: { width?: number; height?: number; mime?: string } = {};
+
       if (bucket === "engivault-videos") {
         if (file.size > 5368709120) {
           return NextResponse.json({ error: "File exceeds 5GB maximum upload limit." }, { status: 400 });
@@ -95,6 +108,22 @@ export async function POST(request: NextRequest) {
         if (!check.valid) {
           return NextResponse.json({ error: check.error || "Invalid document format." }, { status: 400 });
         }
+      } else if (bucket === PACKAGE_FLYER_BUCKET) {
+        if (file.size > MAX_PACKAGE_FLYER_BYTES) {
+          return NextResponse.json(
+            { error: `Cover flyer exceeds ${(MAX_PACKAGE_FLYER_BYTES / (1024 * 1024)).toFixed(0)}MB limit.` },
+            { status: 400 }
+          );
+        }
+        const flyerCheck = validatePackageFlyerBuffer(buffer);
+        if (!flyerCheck.valid) {
+          return NextResponse.json({ error: flyerCheck.error || "Invalid cover flyer image." }, { status: 400 });
+        }
+        coverDimensions = {
+          width: flyerCheck.width,
+          height: flyerCheck.height,
+          mime: flyerCheck.mime,
+        };
       } else if (bucket === "engivault-thumbnails" || bucket === "engivault-branding") {
         if (file.size > 10 * 1024 * 1024) {
           return NextResponse.json({ error: "Image file exceeds 10MB maximum upload limit." }, { status: 400 });
@@ -119,7 +148,13 @@ export async function POST(request: NextRequest) {
       const basename = (file.name || "unnamed").split(/[/\\]/).pop() || "unnamed";
       const safeFilename = basename.toLowerCase().replace(/[^a-z0-9.-]/g, "_");
       const uniquePrefix = crypto.randomUUID();
-      const basePath = safeFolder || (bucket === "engivault-thumbnails" ? "works-flyers" : `${safeSubjectId}/${safeModuleId}/${safeLessonId}`);
+      const basePath =
+        safeFolder ||
+        (bucket === PACKAGE_FLYER_BUCKET
+          ? "package-covers"
+          : bucket === "engivault-thumbnails"
+          ? "works-flyers"
+          : `${safeSubjectId}/${safeModuleId}/${safeLessonId}`);
       const storagePath = `${basePath}/${uniquePrefix}-${safeFilename}`;
 
       if (isSupabaseConfigured()) {
@@ -128,8 +163,11 @@ export async function POST(request: NextRequest) {
         const { error: uploadError } = await supabase.storage
           .from(bucket)
           .upload(storagePath, buffer, {
-            contentType: file.type || (bucket === "engivault-videos" ? "video/mp4" : "application/octet-stream"),
-            upsert: true,
+            contentType:
+              coverDimensions.mime ||
+              file.type ||
+              (bucket === "engivault-videos" ? "video/mp4" : "application/octet-stream"),
+            upsert: false,
           });
 
         if (uploadError) {
@@ -147,16 +185,28 @@ export async function POST(request: NextRequest) {
           size: file.size,
         });
 
-        const { data: publicUrlData } = supabase.storage.from(bucket).getPublicUrl(storagePath);
+        const publicUrl =
+          bucket === PACKAGE_FLYER_BUCKET
+            ? `/api/admin/packages/flyer?path=${encodeURIComponent(storagePath)}`
+            : supabase.storage.from(bucket).getPublicUrl(storagePath).data?.publicUrl || storagePath;
 
         return NextResponse.json({
           success: true,
           storagePath,
-          publicUrl: publicUrlData?.publicUrl || storagePath,
+          publicUrl,
+          previewUrl:
+            bucket === PACKAGE_FLYER_BUCKET
+              ? `/api/admin/packages/flyer?path=${encodeURIComponent(storagePath)}`
+              : publicUrl,
           bucket,
           filename: file.name,
           size: file.size,
-          mimeType: file.type || (bucket === "engivault-videos" ? "video/mp4" : "application/octet-stream"),
+          width: coverDimensions.width,
+          height: coverDimensions.height,
+          mimeType:
+            coverDimensions.mime ||
+            file.type ||
+            (bucket === "engivault-videos" ? "video/mp4" : "application/octet-stream"),
         });
       }
 
@@ -165,6 +215,18 @@ export async function POST(request: NextRequest) {
           { error: "Supabase Storage credentials are required in production." },
           { status: 503 }
         );
+      }
+
+      if (bucket === PACKAGE_FLYER_BUCKET) {
+        saveFallbackPackageCoverAsset(storagePath, {
+          dataBase64: buffer.toString("base64"),
+          mimeType: coverDimensions.mime || "image/png",
+          width: coverDimensions.width,
+          height: coverDimensions.height,
+          bytes: buffer.length,
+          filename: file.name,
+          createdAt: new Date().toISOString(),
+        });
       }
 
       // Local fallback simulation mode
@@ -176,7 +238,9 @@ export async function POST(request: NextRequest) {
       });
 
       let publicUrl = storagePath;
-      if (bucket === "engivault-thumbnails" || bucket === "engivault-branding") {
+      if (bucket === PACKAGE_FLYER_BUCKET) {
+        publicUrl = `/api/admin/packages/flyer?path=${encodeURIComponent(storagePath)}`;
+      } else if (bucket === "engivault-thumbnails" || bucket === "engivault-branding") {
         const base64 = buffer.toString("base64");
         publicUrl = `data:${file.type || "image/png"};base64,${base64}`;
       }
@@ -185,9 +249,13 @@ export async function POST(request: NextRequest) {
         success: true,
         storagePath,
         publicUrl,
+        previewUrl: publicUrl,
         bucket,
         filename: file.name,
         size: file.size,
+        width: coverDimensions.width,
+        height: coverDimensions.height,
+        mimeType: coverDimensions.mime || file.type || "application/octet-stream",
         mode: "local-simulation",
       });
     } catch (error: any) {
@@ -230,7 +298,13 @@ export async function POST(request: NextRequest) {
         const arrayBuffer = await fileBlob.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
 
-        let validationCheck: { valid: boolean; error?: string } = { valid: false };
+        let validationCheck: {
+          valid: boolean;
+          error?: string;
+          width?: number;
+          height?: number;
+          mime?: string;
+        } = { valid: false };
 
         if (targetBucket === "engivault-materials") {
           if (buffer.length > 104857600) {
@@ -238,6 +312,21 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "File exceeds 100MB limit for study materials." }, { status: 400 });
           }
           validationCheck = validateMaterialBytes(buffer, originalFilename);
+        } else if (targetBucket === PACKAGE_FLYER_BUCKET) {
+          const flyerRes = validatePackageFlyerBuffer(buffer);
+          if (!flyerRes.valid) {
+            await supabase.storage.from(targetBucket).remove([storagePath]);
+            return NextResponse.json(
+              { error: flyerRes.error || "Cover flyer failed binary or dimension safety checks." },
+              { status: 400 }
+            );
+          }
+          validationCheck = {
+            valid: true,
+            width: flyerRes.width,
+            height: flyerRes.height,
+            mime: flyerRes.mime,
+          };
         } else if (targetBucket === "engivault-thumbnails" || targetBucket === "engivault-branding") {
           if (buffer.length > 10 * 1024 * 1024) {
             await supabase.storage.from(targetBucket).remove([storagePath]);
@@ -266,6 +355,34 @@ export async function POST(request: NextRequest) {
           verified: true,
           bucket: targetBucket,
           storagePath,
+          width: validationCheck.width,
+          height: validationCheck.height,
+          mimeType: validationCheck.mime,
+          previewUrl:
+            targetBucket === PACKAGE_FLYER_BUCKET
+              ? `/api/admin/packages/flyer?path=${encodeURIComponent(storagePath)}`
+              : undefined,
+        });
+      }
+
+      if (targetBucket === PACKAGE_FLYER_BUCKET) {
+        const localAsset = getFallbackPackageCoverAsset(storagePath);
+        if (!localAsset) {
+          return NextResponse.json(
+            { error: "Cover flyer binary asset not found in local development store." },
+            { status: 404 }
+          );
+        }
+        return NextResponse.json({
+          success: true,
+          verified: true,
+          bucket: targetBucket,
+          storagePath,
+          width: localAsset.width,
+          height: localAsset.height,
+          mimeType: localAsset.mimeType,
+          previewUrl: `/api/admin/packages/flyer?path=${encodeURIComponent(storagePath)}`,
+          mode: "local-simulation",
         });
       }
 
@@ -343,7 +460,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (bucket === "engivault-thumbnails" || bucket === "engivault-branding") {
+    if (
+      bucket === "engivault-thumbnails" ||
+      bucket === "engivault-branding" ||
+      bucket === PACKAGE_FLYER_BUCKET
+    ) {
       const mime = (mime_type || "").toLowerCase();
       const name = filename.toLowerCase();
       const isValidImg =
@@ -360,8 +481,12 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (file_size > 10485760) {
-        return NextResponse.json({ error: "Image file exceeds 10MB maximum upload limit." }, { status: 400 });
+      const maxBytes = bucket === PACKAGE_FLYER_BUCKET ? MAX_PACKAGE_FLYER_BYTES : 10485760;
+      if (file_size > maxBytes) {
+        return NextResponse.json(
+          { error: `Image file exceeds ${(maxBytes / (1024 * 1024)).toFixed(0)}MB maximum upload limit.` },
+          { status: 400 }
+        );
       }
     }
 
@@ -373,7 +498,13 @@ export async function POST(request: NextRequest) {
     const basename = filename.split(/[/\\]/).pop() || "unnamed";
     const safeFilename = basename.toLowerCase().replace(/[^a-z0-9.-]/g, "_");
     const uniquePrefix = crypto.randomUUID();
-    const basePath = safeFolder || (bucket === "engivault-thumbnails" ? "works-flyers" : `${safeSubjectId}/${safeModuleId}/${safeLessonId}`);
+    const basePath =
+      safeFolder ||
+      (bucket === PACKAGE_FLYER_BUCKET
+        ? "package-covers"
+        : bucket === "engivault-thumbnails"
+        ? "works-flyers"
+        : `${safeSubjectId}/${safeModuleId}/${safeLessonId}`);
     const storagePath = `${basePath}/${uniquePrefix}-${safeFilename}`;
 
     if (!isSupabaseConfigured()) {
@@ -471,7 +602,9 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Invalid storage path." }, { status: 400 });
     }
 
-    if (isSupabaseConfigured()) {
+    if (bucket === PACKAGE_FLYER_BUCKET) {
+      await safeDeletePackageCoverIfUnreferenced(path);
+    } else if (isSupabaseConfigured()) {
       const supabase = createAdminClient();
       const { error } = await supabase.storage.from(bucket).remove([path]);
       if (error) {

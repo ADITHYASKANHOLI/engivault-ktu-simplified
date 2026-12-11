@@ -9,13 +9,17 @@ import {
   FileText,
   SlidersHorizontal,
   ChevronDown,
+  Package,
 } from "lucide-react";
-import { Material, Subject, Department, Semester, Module } from "@/types";
+import { Material, MaterialPackage, Subject, Department, Semester, Module } from "@/types";
 import { CatalogMaterialCard } from "@/components/materials/CatalogMaterialCard";
+import { PackageCard } from "@/components/packages/PackageCard";
 import { AnimatedCountingNumber } from "@/components/ui/animate";
+import { cn } from "@/lib/utils";
 
 interface MaterialsFilterViewProps {
   initialMaterials: Material[];
+  initialPackages?: MaterialPackage[];
   subjects: Subject[];
   departments: Department[];
   semesters: Semester[];
@@ -24,6 +28,7 @@ interface MaterialsFilterViewProps {
 
 export function MaterialsFilterView({
   initialMaterials,
+  initialPackages = [],
   subjects,
   departments,
   semesters,
@@ -32,7 +37,15 @@ export function MaterialsFilterView({
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const parseViewParam = (raw: string | null): "all" | "materials" | "packages" => {
+    if (raw === "materials" || raw === "packages") return raw;
+    return "all";
+  };
+
   // Controlled filter state initialized from URL query params
+  const [viewMode, setViewMode] = useState<"all" | "materials" | "packages">(
+    parseViewParam(searchParams.get("view"))
+  );
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
   const [selectedDept, setSelectedDept] = useState(searchParams.get("dept") || "");
   const [selectedSem, setSelectedSem] = useState(searchParams.get("sem") || "");
@@ -43,6 +56,7 @@ export function MaterialsFilterView({
 
   // Keep controls in sync with browser Back/Forward navigation.
   useEffect(() => {
+    setViewMode(parseViewParam(searchParams.get("view")));
     setSearchQuery(searchParams.get("q") || "");
     setSelectedDept(searchParams.get("dept") || "");
     setSelectedSem(searchParams.get("sem") || "");
@@ -105,7 +119,13 @@ export function MaterialsFilterView({
     updateUrl({ type: val });
   };
 
+  const handleViewChange = (nextView: "all" | "materials" | "packages") => {
+    setViewMode(nextView);
+    updateUrl({ view: nextView === "all" ? "" : nextView });
+  };
+
   const resetAllFilters = () => {
+    setViewMode("all");
     setSearchQuery("");
     setSelectedDept("");
     setSelectedSem("");
@@ -229,6 +249,107 @@ export function MaterialsFilterView({
     selectedType,
     departments,
   ]);
+
+  const filteredPackages = useMemo(() => {
+    return initialPackages.filter((pkg) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const titleMatch = pkg.title.toLowerCase().includes(q);
+        const descMatch = (pkg.description || "").toLowerCase().includes(q);
+        const subMatch =
+          (pkg.subject?.title || "").toLowerCase().includes(q) ||
+          (pkg.subject?.code || "").toLowerCase().includes(q);
+        const childMatch = (pkg.materials || []).some((m) =>
+          m.title.toLowerCase().includes(q)
+        );
+        if (!titleMatch && !descMatch && !subMatch && !childMatch) {
+          return false;
+        }
+      }
+
+      if (selectedDept) {
+        const sub = pkg.subject;
+        if (sub && sub.department_id) {
+          const deptObj = departments.find(
+            (d) => d.id === selectedDept || d.slug === selectedDept
+          );
+          if (deptObj && sub.department_id !== deptObj.id) {
+            return false;
+          }
+        }
+      }
+
+      if (selectedSem) {
+        const sub = pkg.subject;
+        if (sub) {
+          const semNum = parseInt(selectedSem, 10);
+          if (!isNaN(semNum) && sub.semester_number && sub.semester_number !== semNum) {
+            return false;
+          }
+        }
+      }
+
+      if (selectedSubject) {
+        const sub = pkg.subject;
+        const matchesSubject =
+          pkg.subject_id === selectedSubject ||
+          sub?.id === selectedSubject ||
+          sub?.slug === selectedSubject;
+        if (!matchesSubject) {
+          return false;
+        }
+      }
+
+      if (selectedModule) {
+        const mats = pkg.materials || [];
+        const matchesModule = mats.some(
+          (mat) =>
+            mat.module_id === selectedModule ||
+            mat.module?.id === selectedModule ||
+            mat.module?.slug === selectedModule
+        );
+        if (!matchesModule) return false;
+      }
+
+      if (selectedType) {
+        const mats = pkg.materials || [];
+        const matchesType = mats.some((mat) => {
+          const combined = `${mat.material_type || ""} ${mat.mime_type || ""}`.toLowerCase();
+          if (selectedType === "question_bank") {
+            return combined.includes("question") || combined.includes("pyq") || combined.includes("exam");
+          }
+          if (selectedType === "notes" || selectedType === "pdf") {
+            return combined.includes("notes") || combined.includes("pdf");
+          }
+          if (selectedType === "presentation") {
+            return combined.includes("presentation") || combined.includes("ppt");
+          }
+          if (selectedType === "archive") {
+            return combined.includes("zip") || combined.includes("archive") || combined.includes("rar");
+          }
+          return true;
+        });
+        if (!matchesType) return false;
+      }
+
+      return true;
+    });
+  }, [
+    initialPackages,
+    searchQuery,
+    selectedDept,
+    selectedSem,
+    selectedSubject,
+    selectedModule,
+    selectedType,
+    departments,
+  ]);
+
+  const showPackages = viewMode === "all" || viewMode === "packages";
+  const showMaterials = viewMode === "all" || viewMode === "materials";
+  const visiblePackageCount = showPackages ? filteredPackages.length : 0;
+  const visibleMaterialCount = showMaterials ? filteredMaterials.length : 0;
+  const totalVisible = visiblePackageCount + visibleMaterialCount;
 
   return (
     <div className="space-y-6">
@@ -411,14 +532,58 @@ export function MaterialsFilterView({
           </div>
         </div>
 
-        {/* Status Bar: Matches and Reset */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-          <div className="font-medium text-slate-600 dark:text-slate-300">
-            Showing{" "}
-            <strong className="text-slate-900 dark:text-white font-bold">
-              <AnimatedCountingNumber value={filteredMaterials.length} />
-            </strong>{" "}
-            {filteredMaterials.length === 1 ? "study material" : "study materials"}
+        {/* Status Bar: View Switcher + Matches and Reset */}
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Catalog Mode Switcher: All | Materials | Packages */}
+            <div
+              role="tablist"
+              aria-label="Filter catalog content type"
+              className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            >
+              {(
+                [
+                  { id: "all", label: "All", count: filteredPackages.length + filteredMaterials.length },
+                  { id: "materials", label: "Materials", count: filteredMaterials.length },
+                  { id: "packages", label: "Packages", count: filteredPackages.length },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === tab.id}
+                  onClick={() => handleViewChange(tab.id)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5",
+                    viewMode === tab.id
+                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
+                      : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  <span className="text-[10px] font-mono opacity-75">({tab.count})</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="font-medium text-slate-600 dark:text-slate-300">
+              Showing{" "}
+              <strong className="text-slate-900 dark:text-white font-bold">
+                <AnimatedCountingNumber value={totalVisible} />
+              </strong>{" "}
+              {viewMode === "packages"
+                ? visiblePackageCount === 1
+                  ? "study package"
+                  : "study packages"
+                : viewMode === "materials"
+                ? visibleMaterialCount === 1
+                  ? "study material"
+                  : "study materials"
+                : totalVisible === 1
+                ? "resource"
+                : "resources"}
+            </div>
           </div>
 
           {hasActiveFilters && (
@@ -434,19 +599,25 @@ export function MaterialsFilterView({
         </div>
       </div>
 
-      {/* Materials List / Cards / Empty State */}
-      {filteredMaterials.length === 0 ? (
+      {/* Results / Empty State */}
+      {totalVisible === 0 ? (
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800 p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4">
           <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-            <FileText className="w-7 h-7" />
+            {viewMode === "packages" ? (
+              <Package className="w-7 h-7" />
+            ) : (
+              <FileText className="w-7 h-7" />
+            )}
           </div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-            No study materials found
+            {viewMode === "packages"
+              ? "No study packages found"
+              : "No study materials found"}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
             {hasActiveFilters
-              ? "No published study materials matched your active search query or filter selection. Try adjusting your parameters or clear all filters."
-              : "No study materials are currently published in the catalogue. Please check back shortly as faculty upload new resources."}
+              ? "No published resources matched your active search query or filter selection. Try adjusting your parameters or clear all filters."
+              : "No published resources are currently available in this section yet. Please check back shortly."}
           </p>
           {hasActiveFilters && (
             <div className="pt-2">
@@ -462,10 +633,64 @@ export function MaterialsFilterView({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          {filteredMaterials.map((material) => (
-            <CatalogMaterialCard key={material.id} material={material} />
-          ))}
+        <div className="space-y-10">
+          {/* Curated FOLE Packages Grid */}
+          {showPackages && filteredPackages.length > 0 && (
+            <section className="space-y-4">
+              {viewMode === "all" && (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Package className="w-5 h-5 text-emerald-400" />
+                    <h2 className="text-lg font-extrabold text-white tracking-tight">
+                      Curated Study Packages ({filteredPackages.length})
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleViewChange("packages")}
+                    className="text-xs font-bold text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    Packages only →
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                {filteredPackages.map((pkg) => (
+                  <PackageCard key={pkg.id} pkg={pkg} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Individual Study Materials Grid */}
+          {showMaterials && filteredMaterials.length > 0 && (
+            <section className="space-y-4">
+              {viewMode === "all" && filteredPackages.length > 0 && (
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-800/70">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-emerald-400" />
+                    <h2 className="text-lg font-extrabold text-white tracking-tight">
+                      Individual Study Materials ({filteredMaterials.length})
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleViewChange("materials")}
+                    className="text-xs font-bold text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    Materials only →
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                {filteredMaterials.map((material) => (
+                  <CatalogMaterialCard key={material.id} material={material} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

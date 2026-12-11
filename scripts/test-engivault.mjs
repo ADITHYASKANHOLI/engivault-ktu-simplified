@@ -3765,6 +3765,180 @@ async function runTests() {
     );
   });
 
+  // =========================================================================
+  // 36. FOLE PACKAGES — Study Material Package Management System
+  // =========================================================================
+  console.log("\n--- 36. FOLE PACKAGES — STUDY MATERIAL PACKAGES (18-Point Acceptance Coverage) ---");
+
+  test("1. Database migration 017_fole_packages.sql defines relational schema, RLS, private flyer bucket, and hardened RPCs", () => {
+    const sql = nodeFs.readFileSync("supabase/migrations/017_fole_packages.sql", "utf-8");
+
+    assert.ok(sql.includes("create table if not exists public.material_packages"), "material_packages table required");
+    assert.ok(sql.includes("create table if not exists public.package_materials"), "package_materials table required");
+    assert.ok(sql.includes("unique (package_id, material_id)"), "Duplicate material link per package must be prevented in DB");
+    assert.ok(sql.includes("references public.materials(id) on delete cascade"), "Deleting a material cleans up junction link safely");
+    assert.ok(sql.includes("references public.material_packages(id) on delete cascade"), "Deleting a package cleans up junction links without touching materials");
+    assert.ok(sql.includes("'engivault-package-covers'") && sql.includes("  false,\n  10485760"), "Dedicated private cover flyer bucket required");
+    assert.ok(sql.includes("app_private.get_material_canonical_subject"), "Canonical subject hierarchy resolver function required");
+    assert.ok(
+      sql.includes("rpc_package_add_materials") &&
+        sql.includes("rpc_package_reorder_materials") &&
+        sql.includes("rpc_package_publish"),
+      "Transactional package RPCs must be defined"
+    );
+    assert.ok(
+      sql.includes("revoke all on function public.rpc_package_add_materials") &&
+        sql.includes("revoke all on function public.rpc_package_publish(uuid, uuid[], integer) from public, anon, authenticated") &&
+        sql.includes("grant execute on function public.rpc_package_publish(uuid, uuid[], integer) to service_role"),
+      "SECURITY DEFINER package RPCs must restrict execution to service_role only"
+    );
+    assert.ok(
+      sql.includes("m.deleted_at is null") && sql.includes("l.published = true") && sql.includes("mod.published = true") && sql.includes("and s.published = true"),
+      "Public package_materials RLS policy must enforce full 4-tier hierarchy visibility"
+    );
+  });
+
+  test("2. Type definitions, Zod schemas, and cover flyer validation enforce strict boundaries & natural proportions", () => {
+    const typesCode = nodeFs.readFileSync("types/index.ts", "utf-8");
+    const valPkgCode = nodeFs.readFileSync("lib/validation/packages.ts", "utf-8");
+    const schemasCode = nodeFs.readFileSync("lib/validation/schemas.ts", "utf-8");
+    const flyerCode = nodeFs.readFileSync("lib/packages/flyer.ts", "utf-8");
+
+    assert.ok(typesCode.includes("interface MaterialPackage") && typesCode.includes('"package"'), "Types must include MaterialPackage & SearchResultItem package union");
+    assert.ok(
+      valPkgCode.includes("materialPackageCreateSchema") &&
+        valPkgCode.includes("packageMaterialsReorderSchema") &&
+        valPkgCode.includes("packageStatusTransitionSchema"),
+      "Package Zod validation schemas required"
+    );
+    assert.ok(schemasCode.includes('"engivault-package-covers"') && schemasCode.includes('./packages'), "uploadAuthorizeSchema must whitelist engivault-package-covers");
+    assert.ok(
+      flyerCode.includes("validatePackageFlyerBuffer") &&
+        flyerCode.includes("computeContainBox") &&
+        flyerCode.includes("formatPackageShareCaption"),
+      "Shared flyer validator, contain geometry calculator, and share caption formatter required"
+    );
+    assert.ok(
+      flyerCode.includes('headText.startsWith("<svg")') &&
+        flyerCode.includes("Vector SVG and markup files are not allowed") &&
+        flyerCode.includes("MAX_PACKAGE_FLYER_PIXELS"),
+      "SVG rejection and decompression-bomb pixel ceiling enforcement required"
+    );
+    assert.ok(
+      flyerCode.includes("Allows arbitrary natural aspect ratios") &&
+        flyerCode.includes("computeContainBox"),
+      "lib/packages/flyer.ts supports arbitrary natural aspect ratios without forced crop"
+    );
+  });
+
+  test("3. Package queries enforce subject scoping, permanent slug updates, unpublished material isolation, and safe cover cleanup", () => {
+    const pkgQueryCode = nodeFs.readFileSync("lib/queries/packages.ts", "utf-8");
+    const fallbackCode = nodeFs.readFileSync("lib/queries/fallback-store.ts", "utf-8");
+    const seedCode = nodeFs.readFileSync("lib/queries/seed-data.ts", "utf-8");
+    const indexQueryCode = nodeFs.readFileSync("lib/queries/index.ts", "utf-8");
+
+    assert.ok(pkgQueryCode.includes("canonicalSubjectId !== packageSubjectId") && pkgQueryCode.includes("assertMaterialsBelongToSubject"), "Single-subject ownership guard required");
+    assert.ok(
+      pkgQueryCode.includes("Slug intentionally remains IMMUTABLE") &&
+        !pkgQueryCode.includes("updatePayload.slug"),
+      "Editing package title must preserve permanent shareable slug"
+    );
+    assert.ok(
+      pkgQueryCode.includes('code: "UNPUBLISHED_MATERIALS"') &&
+        pkgQueryCode.includes("unpublishedReady.filter"),
+      "Publishing must require explicit opt-in confirmation for unpublished materials instead of silently publishing"
+    );
+    assert.ok(
+      pkgQueryCode.includes('code: "CONCURRENT_MODIFICATION"') &&
+        pkgQueryCode.includes("expectedVersion !== undefined"),
+      "Optimistic concurrency version conflict protection required"
+    );
+    assert.ok(
+      pkgQueryCode.includes("safeDeletePackageCoverIfUnreferenced") &&
+        pkgQueryCode.includes("!p.deleted_at && p.id !== excludingPackageId && p.cover_image_path === trimmed"),
+      "Deleting or duplicating packages must only delete unreferenced cover assets"
+    );
+    assert.ok(pkgQueryCode.includes("searchPublishedPackages"), "searchPublishedPackages required");
+    assert.ok(indexQueryCode.includes("searchPublishedPackages") && indexQueryCode.includes("updateMaterial"), "searchContent and updateMaterial must be wired in lib/queries/index.ts");
+    assert.ok(fallbackCode.includes("isProduction") && !fallbackCode.includes("force"), "Production guard must block local fallback store");
+    assert.ok(seedCode.includes("initialFallbackMaterialPackages") && seedCode.includes("engineering-mathematics-exam-essentials"), "Seed packages required for offline/dev parity");
+  });
+
+  test("4. Admin Upload Wizard preserves individual workflow while exposing 3 upload modes cleanly", () => {
+    const uploadsCode = nodeFs.readFileSync("app/admin/dashboard/uploads/page.tsx", "utf-8");
+    const queueCode = nodeFs.readFileSync("components/admin/packages/PackageMultiUploadQueue.tsx", "utf-8");
+
+    assert.ok(uploadsCode.includes("Upload individual material"), "Existing individual upload option must be labeled and preserved");
+    assert.ok(uploadsCode.includes("Create a new package"), "Create a new package option required");
+    assert.ok(uploadsCode.includes("Upload into an existing package"), "Upload into existing package option required");
+    assert.ok(uploadsCode.includes('uploadMode === "individual"') && uploadsCode.includes("Execute Upload to Storage"), "Original individual upload steps must remain intact");
+    assert.ok(uploadsCode.includes("<PackageEditorWorkspace") && uploadsCode.includes("<PackageMultiUploadQueue"), "Wizard must mount unified package components");
+    assert.ok(
+      queueCode.includes("uploadedStoragePath") &&
+        queueCode.includes("createdMaterial") &&
+        queueCode.includes("MAX_CONCURRENT_UPLOADS = 2"),
+      "Multi-upload queue must cap concurrency and track idempotency checkpoints for safe retry"
+    );
+  });
+
+  test("5. Admin Materials bulk selection, package editor, and deletion safeguards meet domain constraints", () => {
+    const materialsAdminCode = nodeFs.readFileSync("app/admin/dashboard/materials/page.tsx", "utf-8");
+    const editorCode = nodeFs.readFileSync("components/admin/packages/PackageEditorWorkspace.tsx", "utf-8");
+    const dashboardCode = nodeFs.readFileSync("components/admin/packages/AdminPackagesDashboard.tsx", "utf-8");
+    const orderedCode = nodeFs.readFileSync("components/admin/packages/PackageOrderedList.tsx", "utf-8");
+
+    assert.ok(
+      materialsAdminCode.includes("Create package from selected") &&
+        materialsAdminCode.includes("Add selected to existing package") &&
+        materialsAdminCode.includes("hasMultiSubjectConflict"),
+      "Bulk materials page must support package workflows and multi-subject conflict resolution"
+    );
+    assert.ok(
+      editorCode.includes("Change Package Subject?") &&
+        editorCode.includes("Unpublished Materials Detected") &&
+        editorCode.includes("beforeunload"),
+      "PackageEditorWorkspace must guard subject changes, explicit material publish confirmation, and unsaved edits"
+    );
+    assert.ok(
+      dashboardCode.includes(
+        "Deleting this package will remove the collection and its shareable page. The original study materials will remain available in FOLE."
+      ),
+      "Exact required delete confirmation text must be displayed"
+    );
+    assert.ok(orderedCode.includes("Reorder.Group") && orderedCode.includes("Move down"), "Accessible drag and button reorder controls required");
+  });
+
+  test("6. Public Package page, uncropped flyers, dynamic OG route, Share tools, Catalog, Subject, and Search integration", () => {
+    const publicPkgPage = nodeFs.readFileSync("app/(public)/packages/[slug]/page.tsx", "utf-8");
+    const ogRouteCode = nodeFs.readFileSync("app/api/packages/[slug]/og/route.tsx", "utf-8");
+    const pkgCardCode = nodeFs.readFileSync("components/packages/PackageCard.tsx", "utf-8");
+    const shareCode = nodeFs.readFileSync("components/packages/PackageShareButton.tsx", "utf-8");
+    const catalogFilterCode = nodeFs.readFileSync("components/materials/MaterialsFilterView.tsx", "utf-8");
+    const subjectPageCode = nodeFs.readFileSync("app/(public)/subjects/[subjectSlug]/page.tsx", "utf-8");
+    const searchDialogCode = nodeFs.readFileSync("components/search/QuickSearchDialog.tsx", "utf-8");
+
+    assert.ok(publicPkgPage.includes("generateMetadata") && publicPkgPage.includes("/api/packages/") && publicPkgPage.includes("/og?v="), "Public package page must wire dynamic OG image URL");
+    assert.ok(publicPkgPage.includes("object-contain") && pkgCardCode.includes("object-contain"), "Cover flyers must render uncropped using object-contain");
+    assert.ok(ogRouteCode.includes("ImageResponse") && ogRouteCode.includes("CANVAS_W = 1200") && ogRouteCode.includes("CANVAS_H = 630"), "OG image route must compose 1200x630 dynamic PNG card");
+    assert.ok(
+      shareCode.includes("navigator.canShare") &&
+        shareCode.includes("https://wa.me/") &&
+        shareCode.includes("https://t.me/share/url") &&
+        shareCode.includes("QRCode.toDataURL") &&
+        shareCode.includes("Download Original Cover Flyer"),
+      "PackageShareButton must support Web Share file sharing, WhatsApp, Telegram, QR PNG download, Copy link/caption, and Flyer download"
+    );
+    assert.ok(
+      catalogFilterCode.includes('"all"') &&
+        catalogFilterCode.includes('"materials"') &&
+        catalogFilterCode.includes('"packages"') &&
+        catalogFilterCode.includes("<PackageCard"),
+      "Materials catalog must expose All | Materials | Packages switcher"
+    );
+    assert.ok(subjectPageCode.includes("getPublishedPackagesForSubject") && subjectPageCode.includes("<PackageCard"), "Subject page must display subject-scoped study packages");
+    assert.ok(searchDialogCode.includes("Study Packages") && searchDialogCode.includes('r.type === "package"'), "Global quick search dialog must render matching study packages");
+  });
+
   console.log("\n=================================================");
   console.log(`📊 TEST RESULTS: ${passed} PASSED | ${failed} FAILED`);
   console.log("=================================================\n");

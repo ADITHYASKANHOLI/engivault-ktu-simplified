@@ -11,6 +11,8 @@ import {
   SiteSettings,
   ActivityLog,
   WorksActivity,
+  MaterialPackage,
+  PackageMaterialItem,
 } from "@/types";
 
 export const initialFallbackSiteSettings: SiteSettings = {
@@ -882,6 +884,84 @@ export const initialFallbackWorksActivities: WorksActivity[] = [
     updated_at: "2025-11-17T12:00:00.000Z",
     published_at: "2025-10-05T10:00:00.000Z",
     archived_at: "2025-11-20T10:00:00.000Z",
+  },
+];
+
+export const initialFallbackMaterialPackages: MaterialPackage[] = [
+  {
+    id: "pkg-00001-mat101-exam-essentials",
+    subject_id: "11111111-1111-1111-1111-111111111111",
+    title: "Engineering Mathematics — Complete Exam Essentials",
+    slug: "engineering-mathematics-exam-essentials",
+    description:
+      "Curated KTU S1 Engineering Mathematics study collection bundling handwritten classroom notes, Mean Value Theorems solved university problems, and the complete Laplace Transforms formula sheet.",
+    cover_image_path: "/images/fole-hero-campus.png",
+    cover_image_alt: "Engineering Mathematics Complete Exam Essentials Cover Flyer",
+    cover_image_width: 1672,
+    cover_image_height: 940,
+    status: "published",
+    version: 1,
+    created_by: null,
+    created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
+    updated_at: new Date(Date.now() - 86400000 * 1).toISOString(),
+    published_at: new Date(Date.now() - 86400000 * 2).toISOString(),
+    archived_at: null,
+    deleted_at: null,
+    material_count: 3,
+    total_file_size: 10290000,
+  },
+  {
+    id: "pkg-00002-est110-draft-kit",
+    subject_id: "22222222-2222-2222-2222-222222222222",
+    title: "Engineering Graphics — Previous Year Drafting Kit",
+    slug: "engineering-graphics-drafting-kit",
+    description:
+      "Draft revision collection covering first-angle projection standards and orthographic drawing layouts.",
+    cover_image_path: "/branding/fole-emblem.png",
+    cover_image_alt: "Engineering Graphics Drafting Kit Cover",
+    cover_image_width: 280,
+    cover_image_height: 280,
+    status: "draft",
+    version: 1,
+    created_by: null,
+    created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
+    updated_at: new Date(Date.now() - 3600000 * 4).toISOString(),
+    published_at: null,
+    archived_at: null,
+    deleted_at: null,
+    material_count: 1,
+    total_file_size: 6120000,
+  },
+];
+
+export const initialFallbackPackageMaterials: PackageMaterialItem[] = [
+  {
+    id: "pm-00001-limits-notes",
+    package_id: "pkg-00001-mat101-exam-essentials",
+    material_id: "m1111111-1111-1111-1111-111111111111",
+    display_order: 1,
+    added_at: new Date(Date.now() - 86400000 * 3).toISOString(),
+  },
+  {
+    id: "pm-00002-mvt-problems",
+    package_id: "pkg-00001-mat101-exam-essentials",
+    material_id: "m2222222-2222-2222-2222-222222222222",
+    display_order: 2,
+    added_at: new Date(Date.now() - 86400000 * 3).toISOString(),
+  },
+  {
+    id: "pm-00003-laplace-table",
+    package_id: "pkg-00001-mat101-exam-essentials",
+    material_id: "m-laplace-001",
+    display_order: 3,
+    added_at: new Date(Date.now() - 86400000 * 3).toISOString(),
+  },
+  {
+    id: "pm-00004-eg-standards",
+    package_id: "pkg-00002-est110-draft-kit",
+    material_id: "m3333333-3333-3333-3333-333333333333",
+    display_order: 1,
+    added_at: new Date(Date.now() - 86400000 * 2).toISOString(),
   },
 ];
 

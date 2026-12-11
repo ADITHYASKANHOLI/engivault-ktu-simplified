@@ -1,5 +1,3 @@
-import fs from "fs";
-import path from "path";
 import {
   Subject,
   Module,
@@ -55,151 +53,45 @@ import {
   initialFallbackMaterials,
   initialFallbackActivity,
   initialFallbackWorksActivities,
+  initialFallbackMaterialPackages,
+  initialFallbackPackageMaterials,
 } from "./seed-data";
+import {
+  FallbackStoreData,
+  isProduction,
+  isLocalFallbackAllowed,
+  getFallbackStore,
+  saveFallbackStore,
+  fallbackSiteSettings,
+  fallbackDepartments,
+  fallbackSemesters,
+  fallbackFaculty,
+  fallbackTopics,
+  fallbackSubjects,
+  fallbackModules,
+  fallbackLessons,
+  fallbackVideos,
+  fallbackMaterials,
+  fallbackActivity,
+  fallbackWorksActivities,
+} from "./fallback-store";
+import { searchPublishedPackages } from "./packages";
 
-// ---------------- Synchronized File-Backed Fallback Store ----------------
-// When Supabase is not yet configured with production keys, this store ensures that
-// Next.js Route Handlers and Server Components (which run in separate workers/bundles)
-// read and mutate the EXACT SAME dataset with instant consistency.
-
-interface FallbackStoreData {
-  siteSettings: SiteSettings;
-  departments: Department[];
-  semesters: Semester[];
-  faculty: Faculty[];
-  topics: Topic[];
-  subjects: Subject[];
-  modules: Module[];
-  lessons: Lesson[];
-  videos: Video[];
-  materials: Material[];
-  activity: ActivityLog[];
-  worksActivities: WorksActivity[];
-}
-
-const STORE_FILE_PATH = path.join(process.cwd(), ".engivault-local-store.json");
-
-function getInitialStore(): FallbackStoreData {
-  return {
-    siteSettings: { ...initialFallbackSiteSettings },
-    departments: [...initialFallbackDepartments],
-    semesters: [...initialFallbackSemesters],
-    faculty: [...initialFallbackFaculty],
-    topics: [...initialFallbackTopics],
-    subjects: [...initialFallbackSubjects],
-    modules: [...initialFallbackModules],
-    lessons: [...initialFallbackLessons],
-    videos: [...initialFallbackVideos],
-    materials: [...initialFallbackMaterials],
-    activity: [...initialFallbackActivity],
-    worksActivities: [...initialFallbackWorksActivities],
-  };
-}
-
-export function isProduction(): boolean {
-  return process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
-}
+export {
+  isProduction,
+  isLocalFallbackAllowed,
+  saveFallbackPackageCoverAsset,
+  getFallbackPackageCoverAsset,
+  deleteFallbackPackageCoverAsset,
+} from "./fallback-store";
 
 function getStore(): FallbackStoreData {
-  if (isProduction()) {
-    return getInitialStore();
-  }
-  try {
-    if (fs.existsSync(STORE_FILE_PATH)) {
-      const content = fs.readFileSync(STORE_FILE_PATH, "utf-8");
-      const parsed = JSON.parse(content);
-      if (parsed && Array.isArray(parsed.subjects) && parsed.subjects.length > 0) {
-        if (!Array.isArray(parsed.departments) || parsed.departments.length === 0) {
-          parsed.departments = [...initialFallbackDepartments];
-        }
-        if (!Array.isArray(parsed.semesters) || parsed.semesters.length === 0) {
-          parsed.semesters = [...initialFallbackSemesters];
-        }
-        if (!Array.isArray(parsed.faculty) || parsed.faculty.length === 0) {
-          parsed.faculty = [...initialFallbackFaculty];
-        }
-        if (!Array.isArray(parsed.topics) || parsed.topics.length === 0) {
-          parsed.topics = [...initialFallbackTopics];
-        }
-        if (!Array.isArray(parsed.worksActivities) || parsed.worksActivities.length === 0) {
-          parsed.worksActivities = [...initialFallbackWorksActivities];
-        }
-        return parsed;
-      }
-    }
-  } catch (err) {
-    console.warn("Notice: Reading fallback store file:", err);
-  }
-  const init = getInitialStore();
-  try {
-    fs.writeFileSync(STORE_FILE_PATH, JSON.stringify(init, null, 2), "utf-8");
-  } catch {}
-  return init;
+  return getFallbackStore();
 }
 
 function saveStore(data: FallbackStoreData): void {
-  if (isProduction()) {
-    return; // Strictly no filesystem writes on Vercel/production
-  }
-  try {
-    fs.writeFileSync(STORE_FILE_PATH, JSON.stringify(data, null, 2), "utf-8");
-  } catch (err) {
-    console.error("Failed to save local store:", err);
-  }
+  saveFallbackStore(data);
 }
-
-function createStoreArrayProxy<T>(key: keyof FallbackStoreData): T[] {
-  return new Proxy([] as unknown as T[], {
-    get(_target, prop, _receiver) {
-      const store = getStore();
-      const arr = store[key] as unknown as any[];
-      const val = Reflect.get(arr, prop, arr);
-      if (typeof val === "function") {
-        return function (...args: any[]) {
-          const s = getStore();
-          const currentArr = s[key] as unknown as any[];
-          const res = Reflect.apply(val, currentArr, args);
-          if (["push", "pop", "shift", "unshift", "splice", "sort", "reverse"].includes(String(prop))) {
-            saveStore(s);
-          }
-          return res;
-        };
-      }
-      return val;
-    },
-    set(_target, prop, value) {
-      const s = getStore();
-      Reflect.set(s[key] as unknown as any, prop, value, s[key]);
-      saveStore(s);
-      return true;
-    },
-  });
-}
-
-const fallbackSiteSettings: SiteSettings = new Proxy({} as SiteSettings, {
-  get(_target, prop, _receiver) {
-    const s = getStore().siteSettings;
-    return Reflect.get(s, prop, s);
-  },
-  set(_target, prop, value) {
-    const s = getStore();
-    Reflect.set(s.siteSettings, prop, value, s.siteSettings);
-    saveStore(s);
-    return true;
-  },
-});
-
-const fallbackDepartments: Department[] = createStoreArrayProxy<Department>("departments");
-const fallbackSemesters: Semester[] = createStoreArrayProxy<Semester>("semesters");
-const fallbackFaculty: Faculty[] = createStoreArrayProxy<Faculty>("faculty");
-const fallbackTopics: Topic[] = createStoreArrayProxy<Topic>("topics");
-const fallbackSubjects: Subject[] = createStoreArrayProxy<Subject>("subjects");
-const fallbackModules: Module[] = createStoreArrayProxy<Module>("modules");
-const fallbackLessons: Lesson[] = createStoreArrayProxy<Lesson>("lessons");
-const fallbackVideos: Video[] = createStoreArrayProxy<Video>("videos");
-const fallbackMaterials: Material[] = createStoreArrayProxy<Material>("materials");
-const fallbackActivity: ActivityLog[] = createStoreArrayProxy<ActivityLog>("activity");
-const fallbackWorksActivities: WorksActivity[] = createStoreArrayProxy<WorksActivity>("worksActivities");
 
 // Helper to populate virtual relations in fallback arrays
 function enrichFallbackLesson(lesson: Lesson): Lesson {
@@ -306,24 +198,6 @@ export function normalizeLessonFields<T extends Record<string, any>>(lesson: T):
 }
 
 
-
-/**
- * Determines whether the in-memory/file fallback store may be used.
- * - When Supabase is NOT configured: returns true (zero-setup local development mode).
- * - When Supabase IS configured: returns true ONLY if ENGIVAULT_ALLOW_LOCAL_FALLBACK=true.
- *   Otherwise, all Supabase errors throw loudly to prevent silent data desynchronization.
- */
-export function isLocalFallbackAllowed(): boolean {
-  // In production (Vercel deployment or NODE_ENV=production), local fallback is strictly disabled.
-  // The authoritative production data source MUST be Supabase PostgreSQL.
-  if (isProduction()) {
-    return false;
-  }
-  if (!isSupabaseConfigured()) {
-    return true;
-  }
-  return process.env.ENGIVAULT_ALLOW_LOCAL_FALLBACK === "true";
-}
 
 // ---------------- Site Settings ----------------
 
@@ -2534,39 +2408,47 @@ export async function getMaterialsForModule(moduleId: string): Promise<Material[
 
 export async function getAllMaterials(): Promise<Material[]> {
   if (!isSupabaseConfigured()) {
-    return fallbackMaterials.map((mat) => {
-      const lesson = fallbackLessons.find((l) => l.id === mat.lesson_id);
-      const mod = lesson ? fallbackModules.find((m) => m.id === lesson.module_id) : undefined;
-      const subject = mod ? fallbackSubjects.find((s) => s.id === mod.subject_id) : undefined;
-      return {
-        ...mat,
-        subject,
-        module: mod,
-        lesson,
-      };
-    });
+    return fallbackMaterials
+      .filter((mat) => !mat.deleted_at)
+      .map((mat) => {
+        const lesson = fallbackLessons.find((l) => l.id === mat.lesson_id);
+        const mod = lesson ? fallbackModules.find((m) => m.id === lesson.module_id) : undefined;
+        const subject = mod ? fallbackSubjects.find((s) => s.id === mod.subject_id) : undefined;
+        return {
+          ...mat,
+          subject_id: mod?.subject_id || mat.subject_id || null,
+          module_id: mod?.id || mat.module_id || null,
+          subject,
+          module: mod,
+          lesson,
+        };
+      });
   }
   try {
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("materials")
-      .select("*, lessons(id, title, slug, module_id, modules(id, title, slug, subject_id, subjects(id, title, slug, code)))")
+      .select(
+        "*, lessons(id, title, slug, published, module_id, modules(id, title, slug, published, display_order, subject_id, subjects(id, title, slug, code, published, department_id, semester_number)))"
+      )
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
 
     if (error) {
-      if (isLocalFallbackAllowed()) return fallbackMaterials;
+      if (isLocalFallbackAllowed()) return fallbackMaterials.filter((m) => !m.deleted_at);
       throw new Error(`Failed to fetch materials from Supabase: ${error.message}`);
     }
     if (!data) return [];
     return data.map((mat: any) => ({
       ...mat,
+      subject_id: mat.lessons?.modules?.subject_id || mat.subject_id,
+      module_id: mat.lessons?.modules?.id || mat.module_id,
       lesson: mat.lessons,
       module: mat.lessons?.modules,
       subject: mat.lessons?.modules?.subjects,
     }));
   } catch (err) {
-    if (isLocalFallbackAllowed()) return fallbackMaterials;
+    if (isLocalFallbackAllowed()) return fallbackMaterials.filter((m) => !m.deleted_at);
     throw err;
   }
 }
@@ -2583,7 +2465,7 @@ export async function createMaterial(data: Partial<Material>): Promise<Material>
     storage_path: data.storage_path || `materials/${Date.now()}.pdf`,
     original_filename: data.original_filename || "document.pdf",
     mime_type: data.mime_type || "application/pdf",
-    file_size: data.file_size || 1024 * 1024,
+    file_size: data.file_size !== undefined ? data.file_size : null,
     published: Boolean(data.published),
     display_order: data.display_order || 1,
     created_at: new Date().toISOString(),
@@ -2615,6 +2497,62 @@ export async function createMaterial(data: Partial<Material>): Promise<Material>
   return newMat;
 }
 
+export async function updateMaterial(
+  id: string,
+  updates: Partial<Pick<Material, "title" | "description" | "material_type" | "published" | "display_order">>
+): Promise<Material | null> {
+  const cleanPayload: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (updates.title !== undefined) cleanPayload.title = updates.title.trim();
+  if (updates.description !== undefined) cleanPayload.description = updates.description?.trim() || null;
+  if (updates.material_type !== undefined) cleanPayload.material_type = updates.material_type;
+  if (updates.published !== undefined) cleanPayload.published = Boolean(updates.published);
+  if (updates.display_order !== undefined) cleanPayload.display_order = updates.display_order;
+
+  if (isSupabaseConfigured()) {
+    const supabase = createAdminClient();
+    const { data: updated, error } = await supabase
+      .from("materials")
+      .update(cleanPayload)
+      .eq("id", id)
+      .is("deleted_at", null)
+      .select()
+      .maybeSingle();
+    if (error) throw error;
+    if (!updated) return null;
+
+    if (!isProduction()) {
+      const store = getStore();
+      const idx = store.materials.findIndex((m) => m.id === id);
+      if (idx !== -1) {
+        store.materials[idx] = { ...store.materials[idx], ...updated };
+        saveStore(store);
+      }
+    }
+
+    await logActivity("Material Updated", "material", { id, ...cleanPayload });
+    return updated;
+  }
+
+  if (isProduction()) {
+    throw new Error("Supabase database configuration is required to update materials in production.");
+  }
+
+  const store = getStore();
+  const idx = store.materials.findIndex((m) => m.id === id && !m.deleted_at);
+  if (idx === -1) return null;
+
+  store.materials[idx] = {
+    ...store.materials[idx],
+    ...(cleanPayload as Partial<Material>),
+  };
+  saveStore(store);
+
+  await logActivity("Material Updated", "material", { id, ...cleanPayload });
+  return store.materials[idx];
+}
+
 export async function deleteMaterial(id: string): Promise<boolean> {
   if (isSupabaseConfigured()) {
     try {
@@ -2630,8 +2568,10 @@ export async function deleteMaterial(id: string): Promise<boolean> {
       const { error } = await supabase.from("materials").delete().eq("id", id);
       if (error) throw error;
       if (!isProduction()) {
-        const idx = fallbackMaterials.findIndex((m) => m.id === id);
-        if (idx !== -1) fallbackMaterials.splice(idx, 1);
+        const s = getStore();
+        s.materials = s.materials.filter((m) => m.id !== id);
+        s.packageMaterials = s.packageMaterials.filter((pm) => pm.material_id !== id);
+        saveStore(s);
       }
       await logActivity("Material Deleted", "material", { id });
       return true;
@@ -2645,9 +2585,12 @@ export async function deleteMaterial(id: string): Promise<boolean> {
     throw new Error("Supabase database configuration is required to delete materials in production. Local JSON store is strictly disabled.");
   }
 
-  const index = fallbackMaterials.findIndex((m) => m.id === id);
+  const store = getStore();
+  const index = store.materials.findIndex((m) => m.id === id);
   if (index === -1) return false;
-  const removed = fallbackMaterials.splice(index, 1)[0];
+  const removed = store.materials.splice(index, 1)[0];
+  store.packageMaterials = store.packageMaterials.filter((pm) => pm.material_id !== id);
+  saveStore(store);
   await logActivity("Material Deleted", "material", { id, title: removed.title });
   return true;
 }
@@ -2873,11 +2816,19 @@ export async function searchContent(queryStr: string): Promise<SearchResultItem[
         // Materials retrieval notice
       }
 
+      let packageItems: SearchResultItem[] = [];
+      try {
+        packageItems = await searchPublishedPackages(rawQ, candidateTerms, matchedSubjectIds);
+      } catch {
+        // Packages lookup notice (non-fatal if migration not applied yet)
+      }
+
       return [
         ...Array.from(subjectsMap.values()),
         ...Array.from(modulesMap.values()),
         ...Array.from(lessonsMap.values()),
         ...Array.from(materialsMap.values()),
+        ...packageItems,
       ];
     } catch (err: any) {
       if (!isLocalFallbackAllowed()) {
@@ -3045,11 +2996,19 @@ export async function searchContent(queryStr: string): Promise<SearchResultItem[
     }
   }
 
+  let packageItems: SearchResultItem[] = [];
+  try {
+    packageItems = await searchPublishedPackages(rawQ, candidateTerms, matchedSubjectIds);
+  } catch {
+    // Package search non-fatal fallback
+  }
+
   return [
     ...Array.from(subjectsMap.values()),
     ...Array.from(modulesMap.values()),
     ...Array.from(lessonsMap.values()),
     ...Array.from(materialsMap.values()),
+    ...packageItems,
   ];
 }
 
@@ -4188,4 +4147,10 @@ export async function getWorksActivityMetrics(): Promise<WorksActivityMetrics> {
     ).length,
   };
 }
+
+export {
+  initialFallbackMaterialPackages,
+  initialFallbackPackageMaterials,
+};
+export * from "./packages";
 

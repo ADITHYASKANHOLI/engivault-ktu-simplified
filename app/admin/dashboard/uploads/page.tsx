@@ -15,8 +15,12 @@ import {
   ExternalLink,
   Loader2,
   ShieldCheck,
+  Package,
+  FolderPlus,
 } from "lucide-react";
-import { Subject, Module, Lesson } from "@/types";
+import { Subject, Module, Lesson, Material, MaterialPackage } from "@/types";
+import { PackageEditorWorkspace } from "@/components/admin/packages/PackageEditorWorkspace";
+import { PackageMultiUploadQueue } from "@/components/admin/packages/PackageMultiUploadQueue";
 import { formatFileSize } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -31,6 +35,15 @@ export default function AdminUploadsPage() {
   const [selectedModule, setSelectedModule] = useState<string>("");
   const [selectedLesson, setSelectedLesson] = useState<string>("");
   const [contentType, setContentType] = useState<"material" | "video">("material");
+  const [uploadMode, setUploadMode] = useState<
+    "individual" | "create-package" | "existing-package"
+  >("individual");
+  const [adminPackages, setAdminPackages] = useState<MaterialPackage[]>([]);
+  const [loadingPackages, setLoadingPackages] = useState(false);
+  const [targetPackageId, setTargetPackageId] = useState<string>("");
+  const [existingPkgMessage, setExistingPkgMessage] = useState<string | null>(null);
+  const [existingPkgError, setExistingPkgError] = useState<string | null>(null);
+  const [attachingToExisting, setAttachingToExisting] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -55,6 +68,68 @@ export default function AdminUploadsPage() {
   const [availableLessons, setAvailableLessons] = useState<Lesson[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (uploadMode !== "existing-package") return;
+    let cancelled = false;
+    async function loadAdminPackages() {
+      setLoadingPackages(true);
+      try {
+        const res = await fetch("/api/admin/packages", { cache: "no-store" });
+        if (res.ok) {
+          const data: MaterialPackage[] = await res.json();
+          if (!cancelled) {
+            setAdminPackages(data);
+            if (!targetPackageId && data.length > 0) {
+              setTargetPackageId(data[0].id);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch admin packages:", err);
+      } finally {
+        if (!cancelled) setLoadingPackages(false);
+      }
+    }
+    loadAdminPackages();
+    return () => {
+      cancelled = true;
+    };
+  }, [uploadMode, targetPackageId]);
+
+  const selectedTargetPackage = adminPackages.find((p) => p.id === targetPackageId) || null;
+
+  const handleAttachUploadedToExistingPackage = async (newMaterials: Material[]) => {
+    if (!selectedTargetPackage || newMaterials.length === 0) return;
+    setAttachingToExisting(true);
+    setExistingPkgError(null);
+    setExistingPkgMessage(null);
+    try {
+      const res = await fetch(`/api/admin/packages/${selectedTargetPackage.id}/materials`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          material_ids: newMaterials.map((m) => m.id),
+          expected_version: selectedTargetPackage.version,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to attach uploaded documents to package.");
+      }
+      const updatedPkg = data.package as MaterialPackage;
+      setAdminPackages((prev) =>
+        prev.map((p) => (p.id === updatedPkg.id ? updatedPkg : p))
+      );
+      setExistingPkgMessage(
+        `Attached ${data.addedIds?.length ?? newMaterials.length} newly uploaded material(s) to "${updatedPkg.title}".`
+      );
+    } catch (err: any) {
+      setExistingPkgError(err?.message || "Failed to attach documents to package.");
+    } finally {
+      setAttachingToExisting(false);
+    }
+  };
 
   // 1. Load subjects on mount
   useEffect(() => {
@@ -651,8 +726,180 @@ export default function AdminUploadsPage() {
       {/* VIEW B: STUDY MATERIAL FILE UPLOAD WIZARD */}
       {contentType === "material" && (
         <div className="space-y-6">
-          {/* Step Indicator */}
-          <div className="flex items-center justify-between max-w-xl mx-auto text-xs font-semibold px-2">
+          {/* 3-Option Upload Mode Selector (Individual untouched, New Package, Existing Package) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 max-w-4xl mx-auto">
+            <button
+              type="button"
+              onClick={() => setUploadMode("individual")}
+              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                uploadMode === "individual"
+                  ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-xs"
+                  : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300"
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                <FileText className="w-4 h-4 text-emerald-600" />
+                Upload individual material
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Standard 3-step document upload into a specific module and lecture.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setUploadMode("create-package")}
+              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                uploadMode === "create-package"
+                  ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-xs"
+                  : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300"
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                <Package className="w-4 h-4 text-emerald-600" />
+                Create a new package
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Upload multi-file documents, add an uncropped flyer, and build a package playlist.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setUploadMode("existing-package")}
+              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                uploadMode === "existing-package"
+                  ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-xs"
+                  : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300"
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                <FolderPlus className="w-4 h-4 text-emerald-600" />
+                Upload into an existing package
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Upload new subject documents directly into an existing FOLE study package.
+              </p>
+            </button>
+          </div>
+
+          {uploadMode === "create-package" && (
+            <PackageEditorWorkspace
+              mode="create"
+              initialCreationMethod="upload"
+              embeddedInWizard
+              onCancel={() => setUploadMode("individual")}
+            />
+          )}
+
+          {uploadMode === "existing-package" && (
+            <div className="max-w-4xl mx-auto space-y-6">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Select Target Study Package
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Uploaded files will be attached to the chosen package in order and remain scoped to its subject.
+                    </p>
+                  </div>
+                  {selectedTargetPackage && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Link
+                        href={`/admin/dashboard/packages/${selectedTargetPackage.id}/edit`}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-emerald-500/40"
+                      >
+                        Open Package Editor
+                      </Link>
+                      <Link
+                        href={`/admin/dashboard/packages/${selectedTargetPackage.id}/preview`}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold"
+                      >
+                        Preview
+                      </Link>
+                    </div>
+                  )}
+                </div>
+
+                <select
+                  value={targetPackageId}
+                  disabled={loadingPackages}
+                  onChange={(e) => {
+                    setTargetPackageId(e.target.value);
+                    setExistingPkgMessage(null);
+                    setExistingPkgError(null);
+                  }}
+                  aria-label="Target study package"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-medium"
+                >
+                  {loadingPackages ? (
+                    <option value="">Loading packages...</option>
+                  ) : adminPackages.length === 0 ? (
+                    <option value="">No existing packages yet — create one first</option>
+                  ) : (
+                    adminPackages.map((pkg) => (
+                      <option key={pkg.id} value={pkg.id}>
+                        [{pkg.status.toUpperCase()}] {pkg.title} —{" "}
+                        {pkg.subject?.title || pkg.subject_id} ({pkg.material_count} materials)
+                      </option>
+                    ))
+                  )}
+                </select>
+
+                {existingPkgError && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{existingPkgError}</span>
+                  </div>
+                )}
+
+                {existingPkgMessage && (
+                  <div
+                    role="status"
+                    className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2"
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      {existingPkgMessage}
+                    </span>
+                    {selectedTargetPackage && (
+                      <Link
+                        href={`/admin/dashboard/packages/${selectedTargetPackage.id}/edit`}
+                        className="font-bold underline shrink-0"
+                      >
+                        Manage & Publish
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {selectedTargetPackage && (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
+                  <PackageMultiUploadQueue
+                    subjectId={selectedTargetPackage.subject_id}
+                    subjectTitle={selectedTargetPackage.subject?.title}
+                    disabled={attachingToExisting}
+                    existingMaterialIds={
+                      new Set(
+                        selectedTargetPackage.package_materials?.map((pm) => pm.material_id) || []
+                      )
+                    }
+                    onMaterialsCompleted={handleAttachUploadedToExistingPackage}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {uploadMode === "individual" && (
+            <>
+              {/* Step Indicator */}
+              <div className="flex items-center justify-between max-w-xl mx-auto text-xs font-semibold px-2">
             <div className={`flex items-center gap-1.5 sm:gap-2 ${step >= 1 ? "text-emerald-700 font-bold" : "text-slate-400"}`}>
               <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs shrink-0 ${step >= 1 ? "bg-emerald-700 text-white" : "bg-slate-200 text-slate-600"}`}>
                 1
@@ -1020,6 +1267,8 @@ export default function AdminUploadsPage() {
                 </div>
               )}
             </div>
+          )}
+            </>
           )}
         </div>
       )}

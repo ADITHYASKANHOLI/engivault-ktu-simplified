@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import {
   getPublishedMaterialsForCatalog,
+  getPublishedPackagesForCatalog,
   getAllDepartments,
   getAllSemesters,
   getPublishedSubjects,
@@ -26,6 +27,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MaterialsPage() {
   let materials: any[] = [];
+  let packages: any[] = [];
   let departments: any[] = [];
   let semesters: any[] = [];
   let subjects: any[] = [];
@@ -33,8 +35,9 @@ export default async function MaterialsPage() {
   let fetchError: string | null = null;
 
   try {
-    const [matsRes, deptsRes, semsRes, subsRes, modsRes] = await Promise.all([
+    const [matsRes, pkgsRes, deptsRes, semsRes, subsRes, modsRes] = await Promise.all([
       getPublishedMaterialsForCatalog(),
+      getPublishedPackagesForCatalog().catch(() => []),
       getAllDepartments(),
       getAllSemesters(),
       getPublishedSubjects(),
@@ -42,6 +45,7 @@ export default async function MaterialsPage() {
     ]);
 
     materials = matsRes;
+    packages = pkgsRes;
     departments = deptsRes;
     semesters = semsRes;
     subjects = subsRes;
@@ -119,6 +123,7 @@ export default async function MaterialsPage() {
           >
             <MaterialsFilterView
               initialMaterials={materials}
+              initialPackages={packages}
               departments={departments}
               semesters={semesters}
               subjects={subjects}

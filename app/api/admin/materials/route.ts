@@ -1,9 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/session";
 import { isSafeOrigin } from "@/lib/security/origin";
-import { materialSchema } from "@/lib/validation/schemas";
-import { createMaterial, deleteMaterial, getAllMaterials, getLessonById, getModuleById } from "@/lib/queries";
-import { revalidateContentHierarchy } from "@/lib/cache/revalidate";
+import { materialSchema, materialUpdateSchema } from "@/lib/validation/schemas";
+import {
+  createMaterial,
+  updateMaterial,
+  deleteMaterial,
+  getAllMaterials,
+  getLessonById,
+  getModuleById,
+  getPackagesContainingMaterial,
+} from "@/lib/queries";
+import { revalidateContentHierarchy, revalidatePackage } from "@/lib/cache/revalidate";
 import { createAdminClient, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { validateMaterialBytes } from "@/lib/security/magic-bytes";
 
@@ -110,6 +118,67 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function PATCH(request: NextRequest) {
+  if (!isSafeOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
+  }
+
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const { id, ...rawUpdates } = body || {};
+
+    if (!id || typeof id !== "string") {
+      return NextResponse.json({ error: "Material ID is required" }, { status: 400 });
+    }
+
+    const result = materialUpdateSchema.safeParse(rawUpdates);
+    if (!result.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: result.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const updated = await updateMaterial(id, result.data);
+    if (!updated) {
+      return NextResponse.json({ error: "Material not found" }, { status: 404 });
+    }
+
+    const [parentLesson, linkedPackages] = await Promise.all([
+      getLessonById(updated.lesson_id),
+      getPackagesContainingMaterial(id),
+    ]);
+    const parentModule = parentLesson?.module_id ? await getModuleById(parentLesson.module_id) : null;
+
+    revalidateContentHierarchy({
+      subjectSlug: parentModule?.subject?.slug,
+      moduleSlug: parentModule?.slug,
+      lessonSlug: parentLesson?.slug,
+    });
+
+    for (const pkg of linkedPackages) {
+      revalidatePackage({
+        packageId: pkg.id,
+        slug: pkg.slug,
+        subjectSlug: pkg.subjectSlug,
+      });
+    }
+
+    return NextResponse.json(updated);
+  } catch (error: any) {
+    console.error("PATCH /api/admin/materials error:", error);
+    return NextResponse.json(
+      { error: error?.message || "Failed to update material" },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   if (!isSafeOrigin(request)) {
     return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
@@ -128,12 +197,20 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Material ID required" }, { status: 400 });
     }
 
+    const affectedPackages = await getPackagesContainingMaterial(id);
     const success = await deleteMaterial(id);
     if (!success) {
       return NextResponse.json({ error: "Material not found" }, { status: 404 });
     }
 
     revalidateContentHierarchy({});
+    for (const pkg of affectedPackages) {
+      revalidatePackage({
+        packageId: pkg.id,
+        slug: pkg.slug,
+        subjectSlug: pkg.subjectSlug,
+      });
+    }
     return NextResponse.json({ success: true, id });
   } catch (error: any) {
     console.error("DELETE /api/admin/materials error:", error);

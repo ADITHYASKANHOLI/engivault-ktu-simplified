@@ -10,6 +10,7 @@ import {
   Layers,
   PlayCircle,
   FileText,
+  Package,
   Loader2,
   Clock,
   AlertCircle,
@@ -132,6 +133,7 @@ export function QuickSearchDialog({ isOpen, onClose }: QuickSearchDialogProps) {
   const subjects = results.filter((r) => r.type === "subject");
   const modules = results.filter((r) => r.type === "module");
   const lessons = results.filter((r) => r.type === "lesson");
+  const packages = results.filter((r) => r.type === "package");
   const materials = results.filter((r) => r.type === "material");
 
   const SUGGESTIONS = [
@@ -351,6 +353,41 @@ export function QuickSearchDialog({ isOpen, onClose }: QuickSearchDialogProps) {
                       </Link>
                     );
                   })}
+                </div>
+              )}
+
+              {/* STUDY PACKAGES SECTION */}
+              {packages.length > 0 && (
+                <div className="space-y-1">
+                  <div className="px-3 pt-1 pb-1 text-[11px] font-mono font-semibold tracking-wider text-emerald-700 dark:text-emerald-400 uppercase flex items-center justify-between">
+                    <span>Study Packages</span>
+                    <span className="text-[10px] text-slate-400">({packages.length})</span>
+                  </div>
+                  {packages.map((item) => (
+                    <Link
+                      key={`package-${item.id}`}
+                      href={item.url || "/materials?view=packages"}
+                      onClick={onClose}
+                      className="flex items-center gap-3 p-3.5 sm:p-3 min-h-[52px] rounded-xl hover:bg-slate-50 dark:hover:bg-emerald-950/40 transition-colors group cursor-pointer"
+                    >
+                      <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <Package className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                          {item.title}
+                        </div>
+                        {item.subjectTitle && (
+                          <div className="text-xs text-slate-400 dark:text-slate-400 truncate mt-0.5">
+                            {item.subjectTitle}
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 shrink-0">
+                        {item.material_count ?? 0} {item.material_count === 1 ? "item" : "items"}
+                      </span>
+                    </Link>
+                  ))}
                 </div>
               )}
 

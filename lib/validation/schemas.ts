@@ -234,7 +234,13 @@ export const siteSettingsSchema = z.object({
 });
 
 export const uploadAuthorizeSchema = z.object({
-  bucket: z.enum(["engivault-videos", "engivault-materials", "engivault-thumbnails", "engivault-branding"]),
+  bucket: z.enum([
+    "engivault-videos",
+    "engivault-materials",
+    "engivault-thumbnails",
+    "engivault-branding",
+    "engivault-package-covers",
+  ]),
   filename: z
     .string()
     .min(1)
@@ -366,6 +372,7 @@ export function validateActivityPublicationReadiness(activity: {
 
 export * from "./student";
 export * from "./contact";
+export * from "./packages";
 
 export const reorderLessonItemSchema = z.object({
   id: uuidSchema,
