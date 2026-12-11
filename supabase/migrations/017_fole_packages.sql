@@ -175,12 +175,16 @@ create policy "Admins can manage package materials"
   with check (public.is_admin());
 
 grant usage on schema public to anon, authenticated;
+revoke all on public.material_packages, public.package_materials from public, anon, authenticated;
 grant select on public.material_packages, public.package_materials to anon, authenticated;
 grant all on public.material_packages, public.package_materials to service_role;
 
 -- ----------------------------------------------------------------------------
 -- 6. Hardened Atomic Server-Side RPCs
 -- ----------------------------------------------------------------------------
+
+create schema if not exists app_private;
+grant usage on schema app_private to service_role;
 
 -- Helper inside app_private to resolve canonical subject via material -> lesson -> module
 create or replace function app_private.get_material_canonical_subject(p_material_id uuid)
@@ -300,7 +304,7 @@ $$;
 revoke all on function public.rpc_package_add_materials(uuid, uuid[], integer) from public, anon, authenticated;
 grant execute on function public.rpc_package_add_materials(uuid, uuid[], integer) to service_role;
 
--- Atomic RPC 2: Reorder package materials cleanly with two-phase offset update
+-- Atomic RPC 2: Reorder package materials using the submitted positions
 create or replace function public.rpc_package_reorder_materials(
   p_package_id uuid,
   p_ordered_material_ids uuid[],
@@ -317,8 +321,6 @@ declare
   v_distinct_count integer;
   v_existing_count integer;
   v_mismatched_count integer;
-  v_seq integer;
-  v_mat_id uuid;
 begin
   select * into v_pkg
   from public.material_packages
@@ -372,18 +374,11 @@ begin
     raise exception 'VALIDATION: Submitted sequence contains material IDs that do not belong to package %.', p_package_id;
   end if;
 
-  -- Two-phase order swap (using integer negation offset before setting 1..N)
-  update public.package_materials
-  set display_order = -display_order - 1000
-  where package_id = p_package_id;
-
-  for v_seq in 1..v_submitted_count loop
-    v_mat_id := p_ordered_material_ids[v_seq];
-    update public.package_materials
-    set display_order = v_seq
-    where package_id = p_package_id
-      and material_id = v_mat_id;
-  end loop;
+  update public.package_materials pm
+  set display_order = requested.position::integer
+  from unnest(p_ordered_material_ids) with ordinality as requested(material_id, position)
+  where pm.package_id = p_package_id
+    and pm.material_id = requested.material_id;
 
   update public.material_packages
   set

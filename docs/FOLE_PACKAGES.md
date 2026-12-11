@@ -35,7 +35,7 @@
 
 Apply `supabase/migrations/017_fole_packages.sql` against your Supabase PostgreSQL instance before deploying production builds:
 
-1. **Prerequisites**: Prior base schema migrations (`materials`, `lessons`, `modules`, `subjects`, `departments`, `semesters`, `activity_logs`, `public.is_admin()`, `public.handle_updated_at()`, and `app_private` schema) must already be applied.
+1. **Prerequisites**: Prior base schema migrations (`materials`, `lessons`, `modules`, `subjects`, `departments`, `semesters`, `activity_logs`, `public.is_admin()`, `public.handle_updated_at()`) must already be applied. Migration 017 creates the private helper schema if needed.
 2. **Apply Migration**:
    - Via Supabase SQL Editor: run the contents of `supabase/migrations/017_fole_packages.sql`.
    - Or via Supabase CLI: `supabase db push` / linked migration runner.
