@@ -66,7 +66,7 @@ ENGIVAULT implements a secure, three-mode access architecture with strict separa
 
 ### 3. Admin Mode (Signed HMAC Session)
 - **Access Code Authentication:** Administrators open the "Admin" tab in the header Login dialog or visit `/admin/login`, entering the server-configured `ADMIN_ACCESS_CODE`.
-- **HMAC-SHA256 Signed Session:** Successful authentication issues an `engivault_admin_session` cookie signed with HMAC-SHA256 (using `ADMIN_SESSION_SECRET` or `ADMIN_ACCESS_CODE`), expiring in 7 days (`HttpOnly`, `SameSite=Lax`, `Secure` in production).
+- **HMAC-SHA256 Signed Session:** Successful authentication issues an `engivault_admin_session` cookie signed with HMAC-SHA256 (using the required dedicated `ADMIN_SESSION_SECRET`), expiring in 8 hours (`HttpOnly`, `SameSite=Lax`, `Secure` in production).
 - **Protected Surface:** All `/admin/*` routes and `/api/admin/*` handlers strictly verify the HMAC signature and timestamp server-side via `getAdminSession()`.
 - **Student Management (`/admin/dashboard/students`):** Administrators can view registered students, reset student passwords (`auth.admin.updateUserById`), suspend accounts, or delete student profiles. All admin mutations are audited via `logActivity()`.
 
@@ -332,8 +332,8 @@ SUPABASE_SECRET_KEY=your-service-role-or-secret-key
 
 # Admin Authentication
 ADMIN_ACCESS_CODE="your-admin-access-code"
-# Optional dedicated HMAC signing secret:
-# ADMIN_SESSION_SECRET="your-32-character-random-hmac-secret"
+# Required dedicated HMAC signing secret. Generate with: openssl rand -hex 32
+ADMIN_SESSION_SECRET="your-generated-random-secret"
 
 # Site URL
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
@@ -491,7 +491,7 @@ ENGIVAULT is architected and tested as a **Vercel-native serverless application*
 
 1. **Connect GitHub Repository:** Import `engivault-ktu-simplified` on [Vercel](https://vercel.com).
 2. **Framework Detection:** Vercel automatically configures the Next.js App Router and Turbopack.
-3. **Environment Variables:** Configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ADMIN_ACCESS_CODE`, `NEXT_PUBLIC_SITE_URL`, and optionally `ADMIN_SESSION_SECRET` and `RESEND_API_KEY`.
+3. **Environment Variables:** Configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ADMIN_ACCESS_CODE`, `NEXT_PUBLIC_SITE_URL`, `ADMIN_SESSION_SECRET`, and optionally `RESEND_API_KEY`.
 4. **Deploy & Verify:**
    - Check the health check endpoint: `GET /api/health` returns `{ "ok": true, "status": "healthy" }`.
    - Test public guest browsing, student registration/login, and administrative dashboard.

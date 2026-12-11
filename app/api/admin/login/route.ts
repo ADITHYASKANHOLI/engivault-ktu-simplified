@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyCodeSchema } from "@/lib/validation/schemas";
-import { verifyAdminAccessCode, setAdminSessionCookie, getSafeRedirectUrl } from "@/lib/auth/session";
+import { verifyAdminAccessCode, setAdminSessionCookie, getSafeRedirectUrl, getSecretKey } from "@/lib/auth/session";
 import { logActivity } from "@/lib/queries";
 import {
   checkDbRateLimit,
@@ -67,6 +67,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Set secure HTTP-only session cookie
+    if (!getSecretKey()) {
+      console.error("Admin login unavailable: configure ADMIN_SESSION_SECRET with at least 32 bytes.");
+      return NextResponse.json(
+        { error: "Administrator session configuration is missing or invalid. Contact the site administrator." },
+        { status: 503 }
+      );
+    }
+
     await setAdminSessionCookie();
 
     await logActivity("Administrator Logged In", "auth", { ip });
