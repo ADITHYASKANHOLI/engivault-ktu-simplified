@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Subject, Module, Lesson, Material, MaterialPackage } from "@/types";
 import { PackageEditorWorkspace } from "@/components/admin/packages/PackageEditorWorkspace";
+import { MaterialLinkForm } from "@/components/admin/MaterialLinkForm";
 import { PackageMultiUploadQueue } from "@/components/admin/packages/PackageMultiUploadQueue";
 import { formatFileSize } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -1018,7 +1019,7 @@ export default function AdminUploadsPage() {
                   onClick={() => setStep(2)}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 transition-colors shadow-xs"
                 >
-                  <span>Continue to File Selection</span>
+                  <span>Choose file or link</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1029,8 +1030,10 @@ export default function AdminUploadsPage() {
           {step === 2 && (
             <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-xs">
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                Step 2: Choose Study Material Document
+                Step 2: Add a file or material link
               </h2>
+
+              <MaterialLinkForm subjectId={selectedSubject} moduleId={selectedModule} lessonId={selectedLesson} />
 
               <input
                 ref={fileInputRef}

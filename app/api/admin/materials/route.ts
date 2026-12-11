@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/session";
 import { isSafeOrigin } from "@/lib/security/origin";
+import { materialLink } from "@/lib/utils/material-link";
 import { materialSchema, materialUpdateSchema } from "@/lib/validation/schemas";
 import {
   createMaterial,
@@ -44,7 +45,19 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const result = materialSchema.safeParse(body);
+    const isLink = body != null && Object.hasOwn(body, "external_url");
+    const url = isLink ? materialLink(body.external_url) : null;
+    if (isLink && !url) {
+      return NextResponse.json({ error: "Enter a full HTTP or HTTPS link without login credentials." }, { status: 400 });
+    }
+    const result = materialSchema.safeParse(url ? {
+      ...body,
+      storage_path: url.href,
+      mime_type: "text/uri-list",
+      original_filename: url.hostname,
+      file_size: null,
+      material_type: "other",
+    } : body);
 
     if (!result.success) {
       return NextResponse.json(
@@ -56,12 +69,12 @@ export async function POST(request: NextRequest) {
     const { storage_path, original_filename } = result.data;
 
     // Path traversal defense
-    if (storage_path.includes("..") || storage_path.startsWith("/") || storage_path.includes("\\")) {
+    if (!isLink && (materialLink(storage_path) || storage_path.includes("..") || storage_path.startsWith("/") || storage_path.includes("\\"))) {
       return NextResponse.json({ error: "Invalid storage path structure." }, { status: 400 });
     }
 
     // Binary Magic-Byte Inspection of the uploaded storage file
-    if (isSupabaseConfigured()) {
+    if (!isLink && isSupabaseConfigured()) {
       const supabase = createAdminClient();
       const { data: fileData, error: downloadError } = await supabase.storage
         .from("engivault-materials")

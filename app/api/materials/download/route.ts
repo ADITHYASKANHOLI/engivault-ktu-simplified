@@ -1,3 +1,4 @@
+import { materialLink } from "@/lib/utils/material-link";
 import { NextRequest, NextResponse } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -45,21 +46,7 @@ export async function GET(request: NextRequest) {
         deleted_at,
         original_filename,
         lesson_id,
-        lessons (
-          id,
-          published,
-          deleted_at,
-          modules (
-            id,
-            published,
-            deleted_at,
-            subjects (
-              id,
-              published,
-              deleted_at
-            )
-          )
-        )
+        lessons (*, modules (*, subjects (*)))
       `);
 
       if (id) {
@@ -75,44 +62,14 @@ export async function GET(request: NextRequest) {
       }
 
       // Authorization & Publication Hierarchy Verification
-      if (!isAdmin) {
-        if (!data.published || data.deleted_at !== null) {
-          return NextResponse.json(
-            { error: "This study material is not publicly available" },
-            { status: 403 }
-          );
-        }
-
-        const rawLesson = (data as any).lessons;
-        if (rawLesson) {
-          if (!rawLesson.published || rawLesson.deleted_at !== null) {
-            return NextResponse.json(
-              { error: "This study material is not publicly available" },
-              { status: 403 }
-            );
-          }
-
-          const rawModule = rawLesson.modules;
-          if (rawModule) {
-            if (!rawModule.published || rawModule.deleted_at !== null) {
-              return NextResponse.json(
-                { error: "This study material is not publicly available" },
-                { status: 403 }
-              );
-            }
-
-            const rawSubject = rawModule.subjects;
-            if (rawSubject) {
-              if (!rawSubject.published || rawSubject.deleted_at !== null) {
-                return NextResponse.json(
-                  { error: "This study material is not publicly available" },
-                  { status: 403 }
-                );
-              }
-            }
-          }
-        }
+      const lesson = (data as any).lessons;
+      const hierarchy = [data, lesson, lesson?.modules, lesson?.modules?.subjects];
+      if (data.deleted_at || (!isAdmin && hierarchy.some(row => !row?.published || row.deleted_at))) {
+        return NextResponse.json({ error: "This study material is not publicly available" }, { status: 403 });
       }
+
+      const url = materialLink(data.storage_path);
+      if (url) return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "private, no-store" } });
 
       // Generate signed URL with download flag
       const { data: signedData, error: signError } = await supabase.storage
@@ -135,20 +92,23 @@ export async function GET(request: NextRequest) {
   // 2. Offline / Local Fallback Mode
   const publishedMaterials = await getPublishedMaterialsForCatalog();
   let matched = publishedMaterials.find(
-    (m) => (id && m.id === id) || (path && m.storage_path === path)
+    (m) => id ? m.id === id : m.storage_path === path
   );
 
   // If not in published catalog, allow admin to access via all materials
   if (!matched && isAdmin) {
     const allMaterials = await getAllMaterials();
     matched = allMaterials.find(
-      (m) => (id && m.id === id) || (path && m.storage_path === path)
+      (m) => id ? m.id === id : m.storage_path === path
     );
   }
 
-  if (!matched) {
+  if (!matched || matched.deleted_at) {
     return NextResponse.json({ error: "Study material not found" }, { status: 404 });
   }
+
+  const url = materialLink(matched.storage_path);
+  if (url) return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "private, no-store" } });
 
   // In offline dev mode, return a dummy PDF text representation with proper PDF headers
   const samplePdf = `%PDF-1.4

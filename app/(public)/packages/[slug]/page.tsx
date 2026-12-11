@@ -321,6 +321,7 @@ export default async function PublicPackageDetailPage({
               ) : (
                 <ol className="space-y-3">
                   {materials.map((mat, index) => {
+                    const isLink = mat.mime_type === "text/uri-list";
                     const viewHref = `/api/materials/download?id=${encodeURIComponent(
                       mat.id
                     )}&inline=1`;
@@ -377,17 +378,17 @@ export default async function PublicPackageDetailPage({
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 min-h-[40px]"
                           >
                             <ExternalLink className="w-3.5 h-3.5 text-emerald-500" />
-                            <span>View</span>
+                            <span>{isLink ? "Open link" : "View"}</span>
                           </a>
 
-                          <a
+                          {!isLink && <a
                             href={downloadHref}
                             download={mat.original_filename || true}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs min-h-[40px]"
                           >
                             <ArrowDownToLine className="w-3.5 h-3.5" />
                             <span>Download</span>
-                          </a>
+                          </a>}
                         </div>
                       </li>
                     );

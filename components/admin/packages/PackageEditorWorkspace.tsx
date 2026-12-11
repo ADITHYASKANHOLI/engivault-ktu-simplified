@@ -351,7 +351,7 @@ export function PackageEditorWorkspace({
       return [...prev, ...additions];
     });
     setSuccessMsg(
-      `${newMaterials.length} new material${newMaterials.length === 1 ? "" : "s"} uploaded and queued in package playlist.`
+      `${newMaterials.length} new material${newMaterials.length === 1 ? "" : "s"} added to the package playlist.`
     );
   };
 
@@ -1077,7 +1077,7 @@ export function PackageEditorWorkspace({
                     2. Materials Playlist
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Attach existing subject materials or upload new documents directly into FOLE and this package.
+                    Attach existing subject materials or add new files and web links.
                   </p>
                 </div>
               </div>
@@ -1108,7 +1108,7 @@ export function PackageEditorWorkspace({
                   )}
                 >
                   <UploadCloud className="w-3.5 h-3.5 text-emerald-600" />
-                  Upload New
+                  Add files or links
                 </button>
               </div>
             </div>

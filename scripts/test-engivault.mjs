@@ -1176,7 +1176,7 @@ async function runTests() {
   test("Download route /api/materials/download verifies publication and soft-delete status", () => {
     const downloadRoute = nodeFs.readFileSync("app/api/materials/download/route.ts", "utf-8");
     assert.ok(downloadRoute.includes('export const runtime = "nodejs"'), "Download route must declare nodejs runtime");
-    assert.ok(downloadRoute.includes("!data.published || data.deleted_at !== null"), "Must reject unpublished or deleted materials");
+    assert.ok(downloadRoute.includes("hierarchy.some(row => !row?.published || row.deleted_at)"), "Must reject unpublished or deleted materials");
     assert.ok(downloadRoute.includes("createSignedUrl"), "Must generate short-lived signed URLs");
   });
 

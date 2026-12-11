@@ -79,6 +79,7 @@ export function CatalogMaterialCard({ material }: CatalogMaterialCardProps) {
     material.mime_type
   );
 
+  const isLink = material.mime_type === "text/uri-list";
   const downloadHref =
     material.download_url ||
     (material.storage_path
@@ -176,10 +177,10 @@ export function CatalogMaterialCard({ material }: CatalogMaterialCardProps) {
             title="Preview study material"
           >
             <ExternalLink className="w-4 h-4 text-slate-500 shrink-0" />
-            <span>View</span>
+            <span>{isLink ? "Open link" : "View"}</span>
           </a>
 
-          <a
+          {!isLink && <a
             href={downloadHref}
             download={material.original_filename || `${material.title}.pdf`}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-all shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 min-h-[44px]"
@@ -187,7 +188,7 @@ export function CatalogMaterialCard({ material }: CatalogMaterialCardProps) {
           >
             <ArrowDownToLine className="w-4 h-4 shrink-0" />
             <span>Download</span>
-          </a>
+          </a>}
         </div>
       </div>
     </article>
