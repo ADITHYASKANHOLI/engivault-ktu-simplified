@@ -476,7 +476,7 @@ export default function AdminUploadsPage() {
 
       {/* VIEW A: YOUTUBE LECTURE WORKFLOW */}
       {contentType === "video" && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 space-y-6 shadow-xs">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-xs">
           <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 text-blue-950 text-xs space-y-1">
             <div className="font-bold flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-blue-700" />
@@ -677,7 +677,7 @@ export default function AdminUploadsPage() {
 
           {/* Step 1: Destination Selection */}
           {step === 1 && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 space-y-6 shadow-xs">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-xs">
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                 Step 1: Select Academic Lecture Destination
               </h2>
@@ -780,7 +780,7 @@ export default function AdminUploadsPage() {
 
           {/* Step 2: Drag & Drop Dropzone */}
           {step === 2 && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 space-y-6 shadow-xs">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-xs">
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                 Step 2: Choose Study Material Document
               </h2>
@@ -860,7 +860,7 @@ export default function AdminUploadsPage() {
 
           {/* Step 3: Metadata, Upload & Safe Verification */}
           {step === 3 && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 space-y-6 shadow-xs">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-xs">
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                 Step 3: Review, Add Metadata & Execute Upload
               </h2>

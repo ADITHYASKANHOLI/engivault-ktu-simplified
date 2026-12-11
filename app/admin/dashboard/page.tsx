@@ -79,9 +79,9 @@ export default async function AdminDashboardPage() {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       {/* Dedicated Header Row */}
-      <div className="pb-6 border-b border-slate-200/80">
+      <div className="pb-4 sm:pb-6 border-b border-slate-200/80">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
           Administrator Dashboard
         </h1>
@@ -91,15 +91,15 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* Standardized Metric Cards (Same height, padding, icon dimensions, typography hierarchy) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6">
         {statCards.map((card) => {
           const Icon = card.icon;
           return (
             <div
               key={card.label}
-              className="h-32 p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between transition-all hover:border-slate-300"
+              className="min-h-28 sm:h-32 p-3 sm:p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between transition-all hover:border-slate-300"
             >
-              <div className="flex flex-col justify-between h-full">
+              <div className="flex flex-col justify-between gap-2 sm:h-full">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                   {card.label}
                 </span>
@@ -110,7 +110,7 @@ export default async function AdminDashboardPage() {
                   {card.sub}
                 </span>
               </div>
-              <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg} ${card.iconColor}`}>
+              <div className={`w-12 h-12 rounded-xl hidden sm:flex items-center justify-center shrink-0 ${card.iconBg} ${card.iconColor}`}>
                 <Icon className="w-6 h-6" />
               </div>
             </div>
@@ -119,17 +119,17 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* Quick Launch Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-6">
         {quickActions.map((action) => {
           const Icon = action.icon;
           return (
             <Link
               key={action.title}
               href={action.href}
-              className="group p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-blue-500/40 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+              className="group p-4 sm:p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-blue-500/40 hover:shadow-md transition-all flex items-center sm:items-stretch sm:flex-col justify-between gap-3 sm:gap-4"
             >
               <div className="flex items-start gap-4">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${action.color}`}>
+                <div className={`size-10 sm:size-12 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${action.color}`}>
                   <Icon className="w-6 h-6" />
                 </div>
                 <div className="min-w-0">
@@ -142,8 +142,8 @@ export default async function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center gap-1 text-xs font-semibold text-blue-700 group-hover:translate-x-0.5 transition-transform">
-                <span>Launch</span>
+              <div className="sm:pt-2 flex items-center gap-1 text-xs font-semibold text-blue-700 group-hover:translate-x-0.5 transition-transform">
+                <span className="hidden sm:inline">Launch</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </div>
             </Link>
@@ -154,7 +154,7 @@ export default async function AdminDashboardPage() {
       {/* Two-Column Overview Panels with Standardized Typography */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Curriculum Overview */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div>
               <h2 className="text-base font-bold text-slate-900 tracking-tight">
@@ -201,7 +201,7 @@ export default async function AdminDashboardPage() {
         </div>
 
         {/* Recent Admin Activity */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div>
               <h2 className="text-base font-bold text-slate-900 tracking-tight">

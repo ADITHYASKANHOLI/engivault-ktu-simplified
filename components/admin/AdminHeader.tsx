@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { Search, UploadCloud, ExternalLink, Menu } from "lucide-react";
 
 interface AdminHeaderProps {
+  mobileSidebarOpen: boolean;
   onToggleMobileSidebar: () => void;
 }
 
-export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
+export function AdminHeader({ mobileSidebarOpen, onToggleMobileSidebar }: AdminHeaderProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -29,6 +30,9 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
           onClick={onToggleMobileSidebar}
           className="lg:hidden w-11 h-11 flex items-center justify-center rounded-xl text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 shrink-0"
           aria-label="Open administration navigation"
+          aria-haspopup="dialog"
+          aria-expanded={mobileSidebarOpen}
+          aria-controls="admin-mobile-navigation"
         >
           <Menu className="w-6 h-6" />
         </button>
@@ -39,6 +43,7 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search curriculum"
             placeholder="Search subjects, modules, lectures..."
             className="w-full pl-9 pr-10 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:bg-slate-50 focus:bg-white text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all min-h-[40px]"
           />
@@ -77,7 +82,7 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
           title="Open Upload Wizard"
         >
           <UploadCloud className="w-4 h-4 text-emerald-400 dark:text-emerald-200 shrink-0" />
-          <span className="hidden xs:inline">Upload</span>
+          <span className="inline">Upload</span>
           <span className="hidden sm:inline">Wizard</span>
         </Link>
       </div>

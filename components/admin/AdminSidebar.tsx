@@ -38,30 +38,26 @@ export function AdminSidebar({ mobileOpen = false, onCloseMobile }: AdminSidebar
   const pathname = usePathname();
   const router = useRouter();
 
-  // Close mobile drawer on route changes
-  React.useEffect(() => {
-    if (mobileOpen && onCloseMobile) {
-      onCloseMobile();
-    }
-  }, [pathname, mobileOpen, onCloseMobile]);
+  const dialogRef = React.useRef<HTMLDialogElement>(null);
 
-  // Lock body scroll and listen for Escape key when mobile drawer is open
   React.useEffect(() => {
-    if (!mobileOpen) return;
+    const dialog = dialogRef.current;
+    if (!mobileOpen || !dialog || !onCloseMobile) return;
 
+    dialog.showModal();
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && onCloseMobile) {
-        onCloseMobile();
-      }
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) onCloseMobile();
     };
-
-    window.addEventListener("keydown", handleKeyDown);
+    desktop.addEventListener("change", closeOnDesktop);
+    window.addEventListener("popstate", onCloseMobile);
     return () => {
+      dialog.close();
       document.body.style.overflow = originalOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
+      desktop.removeEventListener("change", closeOnDesktop);
+      window.removeEventListener("popstate", onCloseMobile);
     };
   }, [mobileOpen, onCloseMobile]);
 
@@ -144,7 +140,7 @@ export function AdminSidebar({ mobileOpen = false, onCloseMobile }: AdminSidebar
         {onCloseMobile && (
           <button
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="lg:hidden size-11 grid place-items-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             aria-label="Close sidebar"
           >
             <X className="w-5 h-5" />
@@ -166,6 +162,7 @@ export function AdminSidebar({ mobileOpen = false, onCloseMobile }: AdminSidebar
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   onClick={onCloseMobile}
                   className={cn(
                     "flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 min-h-[44px]",
@@ -222,26 +219,23 @@ export function AdminSidebar({ mobileOpen = false, onCloseMobile }: AdminSidebar
       </aside>
 
       {/* Mobile / Tablet Drawer & Backdrop */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-50 lg:hidden flex"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Admin Navigation Drawer"
-        >
-          {/* Backdrop */}
-          <div
-            onClick={onCloseMobile}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-200"
-            aria-hidden="true"
-          />
-
-          {/* Drawer Panel */}
-          <div className="relative w-64 max-w-[80vw] h-full z-10 shadow-2xl animate-in slide-in-from-left duration-200">
-            {sidebarContent}
-          </div>
+      <dialog
+        id="admin-mobile-navigation"
+        ref={dialogRef}
+        aria-label="Administration navigation"
+        onCancel={(event) => {
+          event.preventDefault();
+          onCloseMobile?.();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onCloseMobile?.();
+        }}
+        className="fixed inset-0 m-0 w-full max-w-none h-dvh max-h-none border-0 p-0 bg-transparent backdrop:bg-black/60"
+      >
+        <div className="w-72 max-w-[85vw] h-full shadow-2xl">
+          {sidebarContent}
         </div>
-      )}
+      </dialog>
     </>
   );
 }
