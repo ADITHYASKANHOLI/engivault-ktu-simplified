@@ -1,5 +1,6 @@
 "use client";
 
+import { MaterialLinkForm } from "@/components/admin/MaterialLinkForm";
 import React, { useState, useEffect, useRef } from "react";
 import {
   UploadCloud,
@@ -526,10 +527,14 @@ export function PackageMultiUploadQueue({
                 className="w-4 h-4 rounded text-emerald-600"
               />
               <label htmlFor="pkg-new-upload-published" className="text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-                Mark newly uploaded materials as published immediately (otherwise keep as draft until package publication)
+                Mark new materials as published immediately (otherwise keep as draft until package publication)
               </label>
             </div>
           </div>
+
+          <MaterialLinkForm key={subjectId} subjectId={subjectId} moduleId={commonModuleId}
+            lessonId={commonLessonId} published={defaultPublished} disabled={disabled || isBatchRunning}
+            onSaved={onMaterialsCompleted} />
 
           {/* Multi-File Dropzone */}
           <input

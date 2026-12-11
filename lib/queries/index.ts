@@ -1,3 +1,4 @@
+import { materialLink } from "@/lib/utils/material-link";
 import {
   Subject,
   Module,
@@ -551,7 +552,7 @@ export async function deleteSubject(id: string): Promise<boolean> {
             .from("materials")
             .select("storage_path")
             .in("lesson_id", lessonIds);
-          const materialPaths = (materialRows || []).map((m: any) => m.storage_path).filter(Boolean);
+          const materialPaths = (materialRows || []).map((m: any) => m.storage_path).filter((path: string) => path && !materialLink(path));
 
           if (videoPaths.length > 0) {
             try {
@@ -1034,7 +1035,7 @@ export async function deleteModule(id: string): Promise<boolean> {
           .from("materials")
           .select("storage_path")
           .or(`lesson_id.in.(${lessonIds.join(",")}),module_id.eq.${id}`);
-        const materialPaths = (materialRows || []).map((m: any) => m.storage_path).filter(Boolean);
+        const materialPaths = (materialRows || []).map((m: any) => m.storage_path).filter((path: string) => path && !materialLink(path));
 
         if (videoPaths.length > 0) {
           try {
@@ -1680,7 +1681,7 @@ export async function deleteLesson(id: string): Promise<boolean> {
           }
         }
         if (existing.materials && existing.materials.length > 0) {
-          const materialPaths = existing.materials.map((m: any) => m.storage_path).filter(Boolean);
+          const materialPaths = existing.materials.map((m: any) => m.storage_path).filter((path: string) => path && !materialLink(path));
           if (materialPaths.length > 0) {
             try {
               await supabase.storage.from("engivault-materials").remove(materialPaths);
@@ -2558,7 +2559,7 @@ export async function deleteMaterial(id: string): Promise<boolean> {
     try {
       const supabase = createAdminClient();
       const { data: existing } = await supabase.from("materials").select("storage_path").eq("id", id).single();
-      if (existing?.storage_path) {
+      if (existing?.storage_path && !materialLink(existing.storage_path)) {
         try {
           await supabase.storage.from("engivault-materials").remove([existing.storage_path]);
         } catch (err) {

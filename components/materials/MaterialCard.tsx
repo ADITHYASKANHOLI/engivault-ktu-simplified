@@ -66,13 +66,13 @@ export function MaterialCard({ material }: MaterialCardProps) {
 
       <a
         href={material.download_url || "#"}
-        download={material.original_filename}
+        download={material.mime_type === "text/uri-list" ? undefined : material.original_filename}
         target="_blank"
         rel="noopener noreferrer"
         className="w-full sm:w-auto sm:ml-4 min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 sm:px-3 py-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs font-semibold text-white bg-slate-900 hover:bg-blue-700 dark:bg-slate-800 dark:hover:bg-cyan-600 transition-colors shrink-0 shadow-xs"
       >
         <ArrowDownToLine className="w-3.5 h-3.5" />
-        <span>Download</span>
+        <span>{material.mime_type === "text/uri-list" ? "Open link" : "Download"}</span>
       </a>
     </div>
   );
