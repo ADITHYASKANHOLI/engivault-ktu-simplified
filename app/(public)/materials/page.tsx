@@ -1,4 +1,4 @@
-import { getPackageAccess, packageSignInUrl } from "@/lib/auth/package-access";
+import { getFileAccess, fileSignInUrl } from "@/lib/auth/file-access";
 import React, { Suspense } from "react";
 import Link from "next/link";
 import {
@@ -27,7 +27,7 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function MaterialsPage() {
-  const packageLoginUrl = (await getPackageAccess()) ? null : packageSignInUrl("/materials?view=packages");
+  const packageLoginUrl = (await getFileAccess()) ? null : fileSignInUrl("/materials?view=packages");
   let materials: any[] = [];
   let packages: any[] = [];
   let departments: any[] = [];

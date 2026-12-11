@@ -1,3 +1,4 @@
+import { privateImageUrl } from "@/lib/storage/file-urls";
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -248,7 +249,7 @@ export default async function WorksActivityDetailPage({ params }: PageProps) {
               {activity.cover_image && (
                 <div className="relative w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-200/80 dark:border-slate-800 -mt-1 sm:-mt-2 mb-5 sm:mb-6 flex items-center justify-center p-2 sm:p-4 shadow-sm">
                   <img
-                    src={activity.cover_image}
+                    src={privateImageUrl(activity.cover_image)}
                     alt={`${activity.title} original activity flyer`}
                     className="w-full h-auto max-h-[85vh] object-contain rounded-xl shadow-md"
                     loading="eager"

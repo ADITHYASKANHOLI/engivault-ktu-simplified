@@ -1,4 +1,4 @@
-import { getPackageAccess, packageSignInRequired } from "@/lib/auth/package-access";
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getPublishedPackagesForCatalog } from "@/lib/queries";
 import { mapPackageErrorToResponse } from "@/lib/packages/errors";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET(request: NextRequest) {
-  if (!(await getPackageAccess())) return packageSignInRequired();
+  if (!(await getFileAccess())) return fileSignInRequired();
 
   try {
     const { searchParams } = new URL(request.url);

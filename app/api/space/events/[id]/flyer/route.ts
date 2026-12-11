@@ -1,3 +1,4 @@
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import { NextRequest, NextResponse } from "next/server";
 import { spaceService } from "@/lib/space/service";
 import { createAdminClient, isSupabaseConfigured } from "@/lib/supabase/admin";
@@ -12,6 +13,7 @@ interface RouteParams {
 }
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  if (!(await getFileAccess())) return fileSignInRequired();
   try {
     const { id } = await params;
     const slug = id;
@@ -44,9 +46,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const mimeType = event.flyer_mime || "image/jpeg";
     const cacheHeaders = {
       "Content-Type": mimeType,
-      "Cache-Control": isPublicStatus
-        ? "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
-        : "private, no-cache, no-store",
+      "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     };
 

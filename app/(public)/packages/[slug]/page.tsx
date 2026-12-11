@@ -1,4 +1,4 @@
-import { getPackageAccess, packageSignInUrl } from "@/lib/auth/package-access";
+import { getFileAccess, fileSignInUrl } from "@/lib/auth/file-access";
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -36,7 +36,7 @@ export async function generateMetadata({
   params,
 }: PublicPackagePageProps): Promise<Metadata> {
   const { slug } = await params;
-  if (!(await getPackageAccess())) return { title: "Sign in to view FOLE Packages" };
+  if (!(await getFileAccess())) return { title: "Sign in to view FOLE Packages" };
   const pkg = await getPublishedPackageBySlug(slug);
 
   if (!pkg) {
@@ -90,7 +90,7 @@ export default async function PublicPackageDetailPage({
   params,
 }: PublicPackagePageProps) {
   const { slug } = await params;
-  if (!(await getPackageAccess())) redirect(packageSignInUrl(`/packages/${encodeURIComponent(slug)}`));
+  if (!(await getFileAccess())) redirect(fileSignInUrl(`/packages/${encodeURIComponent(slug)}`));
   const pkg = await getPublishedPackageBySlug(slug);
 
   if (!pkg) {

@@ -1177,7 +1177,8 @@ async function runTests() {
     const downloadRoute = nodeFs.readFileSync("app/api/materials/download/route.ts", "utf-8");
     assert.ok(downloadRoute.includes('export const runtime = "nodejs"'), "Download route must declare nodejs runtime");
     assert.ok(downloadRoute.includes("hierarchy.some(row => !row?.published || row.deleted_at)"), "Must reject unpublished or deleted materials");
-    assert.ok(downloadRoute.includes("createSignedUrl"), "Must generate short-lived signed URLs");
+    assert.ok(downloadRoute.includes("streamObject(request"), "Must stream stored bytes through FOLE");
+    assert.ok(downloadRoute.indexOf("if (!access)") < downloadRoute.indexOf("searchParams.get"), "Require a session before inspecting the file");
   });
 
   test("Public SiteHeader provides Materials navigation link and accessible mobile drawer", () => {
@@ -1783,12 +1784,12 @@ async function runTests() {
     assert.ok(detailCode.includes("original activity flyer"), "Detail page must set descriptive alt text for original flyer");
   });
 
-  test("Public flyer route streams original flyer bytes with CDN cache headers and protects draft activities", () => {
+  test("Public flyer route streams original flyer bytes with private cache headers and protects draft activities", () => {
     assert.ok(nodeFs.existsSync("app/api/works/[slug]/flyer/route.ts"), "Public flyer stream route must exist");
     const routeCode = nodeFs.readFileSync("app/api/works/[slug]/flyer/route.ts", "utf-8");
     assert.ok(routeCode.includes('activity.status !== "published"'), "Route must reject unpublished activities with 404");
     assert.ok(routeCode.includes("activity.deleted_at"), "Route must reject soft-deleted activities with 404");
-    assert.ok(routeCode.includes("Cache-Control"), "Route must send public CDN cache headers");
+    assert.ok(routeCode.includes("private, no-store"), "Private flyers must disable shared caching");
     assert.ok(routeCode.includes("Content-Type"), "Route must specify image Content-Type");
   });
 

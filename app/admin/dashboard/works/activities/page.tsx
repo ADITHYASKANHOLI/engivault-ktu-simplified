@@ -1,5 +1,6 @@
 "use client";
 
+import { privateImageUrl } from "@/lib/storage/file-urls";
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -250,7 +251,7 @@ export default function AdminWorksActivitiesPage() {
                             title="View flyer image"
                           >
                             <img
-                              src={act.cover_image}
+                              src={privateImageUrl(act.cover_image)}
                               alt=""
                               className="w-full h-full object-cover"
                             />
@@ -412,7 +413,7 @@ export default function AdminWorksActivitiesPage() {
                   <div className="flex items-start gap-3">
                     {act.cover_image ? (
                       <div className="w-16 h-12 rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-slate-200 dark:border-slate-700">
-                        <img src={act.cover_image} alt="" className="w-full h-full object-cover" />
+                        <img src={privateImageUrl(act.cover_image)} alt="" className="w-full h-full object-cover" />
                       </div>
                     ) : (
                       <div className="w-16 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 shrink-0">

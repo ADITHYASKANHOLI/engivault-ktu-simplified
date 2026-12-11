@@ -1,3 +1,4 @@
+import { getAdminSession } from "../auth/session";
 import { materialLink } from "@/lib/utils/material-link";
 import {
   Subject,
@@ -17,9 +18,9 @@ import {
   WorksActivityMetrics,
   WorksSupportingResource,
 } from "@/types";
-import { createClient as createServerSupabase, isSupabaseConfigured } from "../supabase/server";
+import { createClient as createStudentClient, isSupabaseConfigured } from "../supabase/server";
 import { createAdminClient, isSupabaseAdminConfigured } from "../supabase/admin";
-import { getSignedVideoUrl, getSignedMaterialUrl } from "../storage/signed-urls";
+import { privateImageUrl, videoPlaybackUrl, materialDownloadUrl } from "../storage/file-urls";
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl, getYouTubeWatchUrl } from "../utils/youtube";
 import {
   matchesSubjectQuery,
@@ -123,7 +124,7 @@ function enrichFallbackLesson(lesson: Lesson): Lesson {
     : (rawYoutubeUrl ? getYouTubeWatchUrl(String(rawYoutubeUrl).trim()) : null);
 
   const thumbnail_path =
-    lesson.thumbnail_path ||
+    (lesson.thumbnail_path && privateImageUrl(lesson.thumbnail_path)) ||
     (youtube_video_id ? getYouTubeThumbnailUrl(youtube_video_id, "hqdefault") : null);
 
   const enrichedSubject: Subject | undefined = rawSubject
@@ -175,7 +176,7 @@ export function normalizeLessonFields<T extends Record<string, any>>(lesson: T):
     : (rawUrl ? getYouTubeWatchUrl(String(rawUrl).trim()) : null);
 
   const thumbnail_path =
-    lesson.thumbnail_path ||
+    (lesson.thumbnail_path && privateImageUrl(lesson.thumbnail_path)) ||
     (youtube_video_id ? getYouTubeThumbnailUrl(youtube_video_id, "hqdefault") : null);
 
   const display_order =
@@ -198,7 +199,9 @@ export function normalizeLessonFields<T extends Record<string, any>>(lesson: T):
   };
 }
 
-
+async function createServerSupabase() {
+  return (await getAdminSession()) ? createAdminClient() : createStudentClient();
+}
 
 // ---------------- Site Settings ----------------
 
@@ -1276,11 +1279,11 @@ export async function getLessonBySlug(moduleId: string, lessonSlug: string, requ
 
     const video = fallbackVideos.find((v) => v.lesson_id === lesson.id) || null;
     if (video) {
-      video.playback_url = await getSignedVideoUrl(video.storage_path);
+      video.playback_url = videoPlaybackUrl(video.id);
     }
     const materials = fallbackMaterials.filter((m) => m.lesson_id === lesson.id && (!requirePublished || m.published));
     for (const mat of materials) {
-      mat.download_url = await getSignedMaterialUrl(mat.storage_path);
+      mat.download_url = materialDownloadUrl(mat.id);
     }
 
     return {
@@ -1312,12 +1315,12 @@ export async function getLessonBySlug(moduleId: string, lessonSlug: string, requ
 
     const video = data.videos?.[0] || null;
     if (video) {
-      video.playback_url = await getSignedVideoUrl(video.storage_path);
+      video.playback_url = videoPlaybackUrl(video.id);
     }
 
     const materials = data.materials || [];
     for (const m of materials) {
-      m.download_url = await getSignedMaterialUrl(m.storage_path);
+      m.download_url = materialDownloadUrl(m.id);
     }
 
     return normalizeLessonFields({
@@ -2029,7 +2032,7 @@ export async function getVideoForLesson(lessonId: string): Promise<Video | null>
     if (!vid) return null;
     return {
       ...vid,
-      playback_url: await getSignedVideoUrl(vid.storage_path),
+      playback_url: videoPlaybackUrl(vid.id),
     };
   }
   try {
@@ -2041,13 +2044,13 @@ export async function getVideoForLesson(lessonId: string): Promise<Video | null>
         if (!vid) return null;
         return {
           ...vid,
-          playback_url: await getSignedVideoUrl(vid.storage_path),
+          playback_url: videoPlaybackUrl(vid.id),
         };
       }
       throw new Error(`Failed to fetch video for lesson from Supabase: ${error.message}`);
     }
     if (!data) return null;
-    data.playback_url = await getSignedVideoUrl(data.storage_path);
+    data.playback_url = videoPlaybackUrl(data.id);
     return data;
   } catch (err) {
     if (isLocalFallbackAllowed()) {
@@ -2055,7 +2058,7 @@ export async function getVideoForLesson(lessonId: string): Promise<Video | null>
       if (!vid) return null;
       return {
         ...vid,
-        playback_url: await getSignedVideoUrl(vid.storage_path),
+        playback_url: videoPlaybackUrl(vid.id),
       };
     }
     throw err;
@@ -2181,7 +2184,7 @@ export async function getMaterialsForLesson(lessonId: string): Promise<Material[
   if (!isSupabaseConfigured()) {
     const list = fallbackMaterials.filter((m) => m.lesson_id === lessonId && m.published);
     for (const mat of list) {
-      mat.download_url = await getSignedMaterialUrl(mat.storage_path);
+      mat.download_url = materialDownloadUrl(mat.id);
     }
     return list;
   }
@@ -2199,7 +2202,7 @@ export async function getMaterialsForLesson(lessonId: string): Promise<Material[
       if (isLocalFallbackAllowed()) {
         const list = fallbackMaterials.filter((m) => m.lesson_id === lessonId && m.published);
         for (const mat of list) {
-          mat.download_url = await getSignedMaterialUrl(mat.storage_path);
+          mat.download_url = materialDownloadUrl(mat.id);
         }
         return list;
       }
@@ -2207,14 +2210,14 @@ export async function getMaterialsForLesson(lessonId: string): Promise<Material[
     }
     if (!data) return [];
     for (const mat of data) {
-      mat.download_url = await getSignedMaterialUrl(mat.storage_path);
+      mat.download_url = materialDownloadUrl(mat.id);
     }
     return data;
   } catch (err) {
     if (isLocalFallbackAllowed()) {
       const list = fallbackMaterials.filter((m) => m.lesson_id === lessonId && m.published && !m.deleted_at);
       for (const mat of list) {
-        mat.download_url = await getSignedMaterialUrl(mat.storage_path);
+        mat.download_url = materialDownloadUrl(mat.id);
       }
       return list;
     }
@@ -2226,10 +2229,10 @@ export async function getMaterialsForLesson(lessonId: string): Promise<Material[
  * Public-Safe Study Materials Query for Student Catalogue.
  *
  * Enforces:
- * - Public createServerSupabase client (no administrative service-role exposure).
+ * - Reads in the current student or verified administrator context.
  * - published = true on materials, parent lessons, parent modules, and parent subjects.
  * - Soft-deleted records excluded (deleted_at is null).
- * - Generates secure signed download URLs.
+ * - Returns same-origin download links that recheck access on each request.
  */
 export async function getPublishedMaterialsForCatalog(): Promise<Material[]> {
   if (!isSupabaseConfigured()) {
@@ -2246,7 +2249,7 @@ export async function getPublishedMaterialsForCatalog(): Promise<Material[]> {
       const subject = fallbackSubjects.find((s) => s.id === (mat.subject_id || mod.subject_id));
       if (!subject || !subject.published) continue;
 
-      const download_url = await getSignedMaterialUrl(mat.storage_path);
+      const download_url = materialDownloadUrl(mat.id);
 
       list.push({
         ...mat,
@@ -2327,7 +2330,7 @@ export async function getPublishedMaterialsForCatalog(): Promise<Material[]> {
         continue;
       }
 
-      const download_url = await getSignedMaterialUrl(raw.storage_path);
+      const download_url = materialDownloadUrl(raw.id);
 
       results.push({
         id: raw.id,
@@ -2376,7 +2379,7 @@ async function getPublishedMaterialsForCatalogFallback(): Promise<Material[]> {
     const subject = fallbackSubjects.find((s) => s.id === (mat.subject_id || mod.subject_id));
     if (!subject || !subject.published) continue;
 
-    const download_url = await getSignedMaterialUrl(mat.storage_path);
+    const download_url = materialDownloadUrl(mat.id);
 
     list.push({
       ...mat,

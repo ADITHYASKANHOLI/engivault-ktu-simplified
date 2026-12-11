@@ -1,3 +1,4 @@
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import { NextRequest, NextResponse } from "next/server";
 import { spaceService } from "@/lib/space/service";
 import { getAuthenticatedStudent } from "@/lib/space/permissions";
@@ -6,6 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  if (!(await getFileAccess())) return fileSignInRequired();
   try {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category") || undefined;
@@ -24,13 +26,10 @@ export async function GET(request: NextRequest) {
       events = await spaceService.getPublicEvents({ category, limit, currentUserId });
     }
 
-    const cacheHeader = student
-      ? "private, no-cache, no-store, max-age=0, must-revalidate"
-      : "public, s-maxage=10, stale-while-revalidate=30";
 
     return NextResponse.json({ events }, {
       headers: {
-        "Cache-Control": cacheHeader,
+        "Cache-Control": "private, no-cache, no-store",
       },
     });
   } catch (error) {

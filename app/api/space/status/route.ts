@@ -1,3 +1,4 @@
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import { NextResponse } from "next/server";
 import { spaceService } from "@/lib/space/service";
 import {
@@ -10,12 +11,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Public endpoint: Returns current space operational status, occupancy vs capacity,
+ * Returns current space operational status, occupancy vs capacity,
  * active availability state, opening hours, server clock, and upcoming events.
  * No personal data is returned.
  * Returns HTTP 503 if the database schema has not been configured.
  */
 export async function GET() {
+  if (!(await getFileAccess())) return fileSignInRequired();
   try {
     const status = await spaceService.getPublicSpaceStatus();
 
@@ -32,7 +34,7 @@ export async function GET() {
 
     return NextResponse.json(status, {
       headers: {
-        "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error: any) {

@@ -1,25 +1,18 @@
-import { getPackageAccess, packageSignInRequired } from "@/lib/auth/package-access";
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import { materialLink } from "@/lib/utils/material-link";
 import { NextRequest, NextResponse } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPublishedMaterialsForCatalog, getAllMaterials, getPublishedPackageBySlug } from "@/lib/queries";
-import { getAdminSession } from "@/lib/auth/session";
+import { streamObject } from "@/lib/storage/stream-object";
+import { isProduction } from "@/lib/queries/fallback-store";
 
 export const runtime = "nodejs";
 
-/**
- * Public and Authorized Download Handler for Study Materials.
- *
- * Security Assertions:
- * - Sanitizes search parameters to prevent path traversal attempts.
- * - For non-admin requests, validates the complete academic publication hierarchy:
- *   material.published -> lesson.published -> module.published -> subject.published.
- * - Authenticated admins (with valid session tokens) may preview unpublished materials.
- * - Soft-deleted assets (deleted_at is not null) are strictly rejected with 403.
- * - Generates time-bounded signed download URLs (30 minutes expiry).
- */
 export async function GET(request: NextRequest) {
+  const access = await getFileAccess();
+  if (!access) return fileSignInRequired();
+
   const { searchParams } = new URL(request.url);
   const path = searchParams.get("path")?.trim();
   const id = searchParams.get("id")?.trim();
@@ -30,7 +23,6 @@ export async function GET(request: NextRequest) {
 
   const packageSlug = searchParams.get("package");
   if (packageSlug !== null) {
-    if (!(await getPackageAccess())) return packageSignInRequired();
     const pkg = await getPublishedPackageBySlug(packageSlug);
     if (!id || !pkg?.materials?.some(material => material.id === id)) {
       return NextResponse.json({ error: "Package material not found." }, { status: 404 });
@@ -42,8 +34,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid material storage path" }, { status: 400 });
   }
 
-  const adminSession = await getAdminSession();
-  const isAdmin = !!adminSession;
+  const isAdmin = access === "admin";
 
   // 1. Production / Supabase Connected Mode
   if (isSupabaseConfigured()) {
@@ -81,18 +72,7 @@ export async function GET(request: NextRequest) {
       const url = materialLink(data.storage_path);
       if (url) return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "private, no-store" } });
 
-      // Generate signed URL with download flag
-      const { data: signedData, error: signError } = await supabase.storage
-        .from("engivault-materials")
-        .createSignedUrl(data.storage_path, 60 * 30, {
-          download: data.original_filename || true,
-        });
-
-      if (signError || !signedData?.signedUrl) {
-        return NextResponse.json({ error: "Failed to generate download authorization" }, { status: 500 });
-      }
-
-      return NextResponse.redirect(signedData.signedUrl, { status: 302, headers: { "Cache-Control": "private, no-store" } });
+      return await streamObject(request, "engivault-materials", data.storage_path, data.original_filename || "material");
     } catch (err) {
       console.error("[MATERIALS DOWNLOAD] Error:", err);
       return NextResponse.json({ error: "Internal download error" }, { status: 500 });
@@ -100,6 +80,7 @@ export async function GET(request: NextRequest) {
   }
 
   // 2. Offline / Local Fallback Mode
+  if (isProduction()) return new Response(null, { status: 503 });
   const publishedMaterials = await getPublishedMaterialsForCatalog();
   let matched = publishedMaterials.find(
     (m) => id ? m.id === id : m.storage_path === path
@@ -144,6 +125,7 @@ startxref
   return new NextResponse(samplePdf, {
     status: 200,
     headers: {
+      "Cache-Control": "private, no-store",
       "Content-Type": "application/pdf",
       "Content-Disposition": `inline; filename="${matched.original_filename || "material.pdf"}"`,
     },

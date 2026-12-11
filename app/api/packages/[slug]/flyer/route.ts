@@ -1,4 +1,4 @@
-import { getPackageAccess, packageSignInRequired } from "@/lib/auth/package-access";
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getPublishedPackageBySlug } from "@/lib/queries";
 import { loadPackageCoverBytes } from "@/lib/packages/flyer-server";
@@ -15,7 +15,7 @@ interface RouteParams {
  * Strictly returns 404 for drafts, archived packages, deleted packages, or unpublished subjects.
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
-  if (!(await getPackageAccess())) return packageSignInRequired();
+  if (!(await getFileAccess())) return fileSignInRequired();
 
   try {
     const { slug } = await params;

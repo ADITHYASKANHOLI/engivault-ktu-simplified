@@ -53,6 +53,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   images: {
+    // Private images must be fetched with the browser session on every request.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",

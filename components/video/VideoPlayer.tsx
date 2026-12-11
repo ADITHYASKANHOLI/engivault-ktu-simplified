@@ -75,7 +75,8 @@ export function VideoPlayer({
   const isDirectVideoUrl =
     Boolean(playbackUrl) &&
     !hasError &&
-    (playbackUrl!.includes(".mp4") ||
+    (playbackUrl!.startsWith("/api/videos/play?") ||
+      playbackUrl!.includes(".mp4") ||
       playbackUrl!.includes(".webm") ||
       playbackUrl!.includes("storage.googleapis.com") ||
       playbackUrl!.includes("supabase.co/storage"));

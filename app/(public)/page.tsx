@@ -1,4 +1,5 @@
 import React from "react";
+import { getFileAccess } from "@/lib/auth/file-access";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Play, GraduationCap, AlertCircle } from "lucide-react";
 import {
@@ -15,6 +16,9 @@ import { AnimatedSection } from "@/components/ui/animate";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  if (!(await getFileAccess())) {
+    return <main><LandingHero guest /></main>;
+  }
   const [subjectsResult, settingsResult, latestLessonsResult, departmentsResult] =
     await Promise.allSettled([
       getPublishedSubjects(),

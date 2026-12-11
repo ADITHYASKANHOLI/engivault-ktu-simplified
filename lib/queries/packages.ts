@@ -1,4 +1,4 @@
-import { getPackageAccess } from "@/lib/auth/package-access";
+import { getFileAccess } from "@/lib/auth/file-access";
 import {
   Material,
   MaterialPackage,
@@ -14,7 +14,7 @@ import {
 } from "@/types";
 import { createClient as createServerSupabase, isSupabaseConfigured } from "../supabase/server";
 import { createAdminClient } from "../supabase/admin";
-import { getSignedMaterialUrl } from "../storage/signed-urls";
+import { materialDownloadUrl } from "../storage/file-urls";
 import { slugify } from "../utils";
 import {
   matchesAcademicTarget,
@@ -355,7 +355,7 @@ export interface PublicPackageFilter {
 export async function getPublishedPackagesForCatalog(
   filter?: PublicPackageFilter
 ): Promise<MaterialPackage[]> {
-  const access = await getPackageAccess();
+  const access = await getFileAccess();
   if (!access) return [];
 
   let packages: MaterialPackage[] = [];
@@ -439,7 +439,7 @@ export async function getPublishedPackagesForCatalog(
             continue;
           }
 
-          const download_url = await getSignedMaterialUrl(mat.storage_path);
+          const download_url = materialDownloadUrl(mat.id);
           const cleanMat: Material = {
             id: mat.id,
             lesson_id: mat.lesson_id,
@@ -552,7 +552,7 @@ async function buildPublishedPackagesFallback(): Promise<MaterialPackage[]> {
       });
       if (!check.isEligibleForPublic) continue;
 
-      const download_url = await getSignedMaterialUrl(mat.storage_path);
+      const download_url = materialDownloadUrl(mat.id);
       eligibleItems.push({
         ...pm,
         is_eligible_for_public: true,

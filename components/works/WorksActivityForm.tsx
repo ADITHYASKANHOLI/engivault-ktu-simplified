@@ -1,5 +1,6 @@
 "use client";
 
+import { privateImageUrl } from "@/lib/storage/file-urls";
 import React, { useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -668,7 +669,7 @@ export function WorksActivityForm({
             {flyerPreview ? (
               <div className="relative w-full rounded-xl overflow-hidden bg-slate-950/90 border border-slate-200 dark:border-slate-700/80 p-2 flex items-center justify-center min-h-[240px] max-h-[500px]">
                 <img
-                  src={flyerPreview}
+                  src={privateImageUrl(flyerPreview)}
                   alt="Activity flyer preview"
                   className="max-w-full max-h-[480px] w-auto h-auto object-contain rounded-lg shadow-sm"
                 />

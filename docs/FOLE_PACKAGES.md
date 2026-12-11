@@ -47,7 +47,7 @@ Apply `supabase/migrations/017_fole_packages.sql` against your Supabase PostgreS
 
 ---
 
-Apply `018_require_package_sign_in.sql` after migration 017 to remove guest access through the Supabase Data API. Package links return guests to the requested package after sign-in. Package covers and social preview images also require a session. Public materials listed separately in FOLE and permissions on third-party documents are controlled independently.
+Apply `018_require_package_sign_in.sql` after migration 017 to remove guest access through the Supabase Data API. Package links return guests to the requested package after sign-in. Package covers and social preview images also require a session. Apply `019_require_file_login.sql` with the web release to make FOLE file buckets private and restrict direct reads of file-bearing records. Standalone downloads, legacy lecture videos and flyers use authenticated FOLE routes. Previously issued storage links expire on their existing schedules. External providers control access to documents hosted on their own sites.
 
 ## 3. Environment Variables & Vercel Configuration
 

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Search,
   BookOpen,
@@ -31,13 +31,13 @@ export function SiteHeader({ initialAuth, isOffline = false }: SiteHeaderProps) 
   const [loginDialogTab, setLoginDialogTab] = useState<"student" | "admin">("student");
   const [loginReturnTo, setLoginReturnTo] = useState<string | undefined>(undefined);
   const pathname = usePathname();
+  const params = useSearchParams();
 
   useEffect(() => {
     setAuth(initialAuth || { role: null });
   }, [initialAuth]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
     if (params.get("auth") === "login") {
       setLoginDialogOpen(true);
       const tab = params.get("tab");
@@ -45,7 +45,7 @@ export function SiteHeader({ initialAuth, isOffline = false }: SiteHeaderProps) 
       const returnTo = params.get("returnTo") || params.get("redirect");
       if (returnTo) setLoginReturnTo(returnTo);
     }
-  }, [pathname]);
+  }, [params]);
 
   useEffect(() => {
     const handleCustomOpenLogin = (event: Event) => {

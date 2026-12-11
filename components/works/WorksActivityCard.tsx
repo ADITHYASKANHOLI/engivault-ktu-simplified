@@ -1,5 +1,6 @@
 "use client";
 
+import { privateImageUrl } from "@/lib/storage/file-urls";
 import React from "react";
 import Link from "next/link";
 import {
@@ -146,7 +147,7 @@ export function WorksActivityCard({ activity }: WorksActivityCardProps) {
         >
           {activity.cover_image && !imgError ? (
             <img
-              src={activity.cover_image}
+              src={privateImageUrl(activity.cover_image)}
               alt={`${activity.title || "Activity"} flyer`}
               onError={() => setImgError(true)}
               className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-300"

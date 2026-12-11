@@ -1,3 +1,4 @@
+import { privateImageUrl } from "@/lib/storage/file-urls";
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -104,7 +105,7 @@ export default async function AdminWorksPreviewPage({ params }: PreviewPageProps
             {activity.cover_image && (
               <div className="relative w-full aspect-[16/9] sm:aspect-[21/9] rounded-2xl overflow-hidden bg-slate-950 -mt-2 mb-4 border border-slate-200 dark:border-slate-800 shadow-sm">
                 <img
-                  src={activity.cover_image}
+                  src={privateImageUrl(activity.cover_image)}
                   alt={`${activity.title} flyer poster`}
                   className="w-full h-full object-cover"
                 />

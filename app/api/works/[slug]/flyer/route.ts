@@ -1,3 +1,4 @@
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getWorksActivityBySlug } from "@/lib/queries";
 import { createAdminClient, isSupabaseConfigured } from "@/lib/supabase/admin";
@@ -14,7 +15,7 @@ interface RouteParams {
 }
 
 /**
- * Public Server-Side Route for Published FOLE WORKS Activity Flyers.
+ * Authenticated route for published FOLE WORKS Activity Flyers.
  * 
  * Security Assertions:
  * - Resolves the activity by validated slug.
@@ -26,13 +27,13 @@ interface RouteParams {
  * - Returns 404 for draft, archived, unvalidated, or non-existent activities.
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  if (!(await getFileAccess())) return fileSignInRequired();
   try {
     const { slug } = await params;
     if (!slug || typeof slug !== "string") {
       return NextResponse.json({ error: "Activity slug is required" }, { status: 400 });
     }
 
-    // Retrieve activity record (unauthenticated public read path)
     const activity = await getWorksActivityBySlug(slug.trim(), false);
 
     // Verify activity exists, is published, and not soft-deleted
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     }
 
     const cacheHeaders = {
-      "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+      "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     };
 

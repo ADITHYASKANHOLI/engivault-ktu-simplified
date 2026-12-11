@@ -1,3 +1,4 @@
+import { privateAvatarAssets } from "@/lib/portrait/avatar-types";
 import React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -107,7 +108,7 @@ export default async function AccountPage() {
         <StudentAccountView
           username={username}
           createdAt={user.created_at}
-          initialAvatarAssets={initialAvatarAssets}
+          initialAvatarAssets={privateAvatarAssets(initialAvatarAssets)}
         />
       </div>
     </div>

@@ -24,9 +24,10 @@ import { MagneticButton } from "@/components/ui/animate";
 
 export interface LandingHeroProps {
   totalSubjects?: number;
+  guest?: boolean;
 }
 
-export function LandingHero({ totalSubjects: _totalSubjects = 12 }: LandingHeroProps) {
+export function LandingHero({ totalSubjects: _totalSubjects = 12, guest = false }: LandingHeroProps) {
   const [isVideoOpen, setIsVideoOpen] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const watchVideoBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -67,8 +68,8 @@ export function LandingHero({ totalSubjects: _totalSubjects = 12 }: LandingHeroP
   return (
     <section className="relative w-full min-h-[780px] sm:min-h-[900px] lg:min-h-screen pt-24 sm:pt-28 md:pt-32 pb-6 sm:pb-8 flex flex-col justify-between overflow-hidden bg-[#050908]">
       {/* ---------------- 1. BACKGROUND PHOTOGRAPHIC & ARCHITECTURAL ART LAYER ---------------- */}
-      <div className="absolute inset-0 z-0 select-none overflow-hidden">
-        <Image
+      <div className="absolute inset-0 z-0 select-none overflow-hidden bg-gradient-to-r from-stone-100 via-stone-200 to-emerald-950">
+        {!guest && <Image
           src="/images/fole-hero-campus.png"
           alt="FOLE Architectural Campus at Golden Hour"
           fill
@@ -76,7 +77,7 @@ export function LandingHero({ totalSubjects: _totalSubjects = 12 }: LandingHeroP
           quality={90}
           className="object-cover object-[center_35%] lg:object-center transform scale-[1.01]"
           sizes="100vw"
-        />
+        />}
 
         {/* Atmospheric depth: gentle bottom transition into the dark feature bar */}
         <div className="absolute bottom-0 inset-x-0 h-40 bg-gradient-to-t from-[#050908]/90 via-[#050908]/40 to-transparent pointer-events-none" />
@@ -169,7 +170,7 @@ export function LandingHero({ totalSubjects: _totalSubjects = 12 }: LandingHeroP
                   href="/subjects"
                   className="inline-flex items-center justify-center gap-2.5 whitespace-nowrap w-full min-[420px]:w-auto min-h-[48px] px-6 sm:px-8 py-3 sm:py-3.5 rounded-full text-sm font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] shadow-lg shadow-emerald-700/30 hover:shadow-emerald-700/40 hover:scale-[1.02] active:scale-[0.98] transition-all group"
                 >
-                  <span>Explore FOLE</span>
+                  <span>{guest ? "Sign in to explore FOLE" : "Explore FOLE"}</span>
                   <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
                 </Link>
               </MagneticButton>
@@ -177,7 +178,13 @@ export function LandingHero({ totalSubjects: _totalSubjects = 12 }: LandingHeroP
               {/* Secondary Translucent Liquid Glass Video CTA */}
               <LiquidGlassButton
                 ref={watchVideoBtnRef}
-                onClick={() => setIsVideoOpen(true)}
+                onClick={() => {
+                  if (guest) {
+                    window.dispatchEvent(new CustomEvent("fole:open-login", { detail: { returnTo: "/" } }));
+                  } else {
+                    setIsVideoOpen(true);
+                  }
+                }}
                 radius={999}
                 bevelDepth={12}
                 scale={36}
@@ -346,8 +353,9 @@ export function LandingHero({ totalSubjects: _totalSubjects = 12 }: LandingHeroP
           {/* Right: SCROLL | Mouse Indicator Capsule */}
           <button
             type="button"
+            hidden={guest}
             onClick={scrollToCurriculum}
-            className="min-h-[44px] sm:min-h-0 flex items-center gap-2.5 text-slate-300 hover:text-white transition-colors group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-full px-3 sm:px-2 py-2 sm:py-1"
+            className="min-h-[44px] sm:min-h-0 flex [&[hidden]]:hidden items-center gap-2.5 text-slate-300 hover:text-white transition-colors group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-full px-3 sm:px-2 py-2 sm:py-1"
             aria-label="Scroll down to academic curriculum"
           >
             <span className="text-[10px] tracking-[0.2em] font-mono font-bold uppercase text-slate-300">SCROLL</span>

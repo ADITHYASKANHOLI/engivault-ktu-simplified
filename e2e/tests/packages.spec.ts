@@ -419,3 +419,24 @@ test.describe("FOLE Packages — End-to-End, Security, SSR OG & Sharing", () => 
     await expect(page.getByText(/Limits & Derivatives/i).first()).toBeVisible();
   });
 });
+
+test("Direct file URLs require a current FOLE session", async ({ request }) => {
+  const paths = [
+    "/api/materials/download?id=m1111111-1111-1111-1111-111111111111",
+    "/api/materials/download?path=materials/example.pdf",
+    "/api/videos/play?id=sample",
+    "/api/works/example/flyer",
+    "/api/fole-works/example/flyer",
+    "/api/space/events/example/flyer",
+    "/api/files/image/engivault-avatars/example/card.png",
+    "/videos/fole-intro.mp4",
+  ];
+  for (const path of paths) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await request.fetch(BASE_URL + path, { method, maxRedirects: 0 });
+      expect(response.status(), method + " " + path).toBe(401);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      expect(response.headers()["location"]).toBeUndefined();
+    }
+  }
+});

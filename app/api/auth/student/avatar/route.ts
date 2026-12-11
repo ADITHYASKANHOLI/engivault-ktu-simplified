@@ -1,3 +1,4 @@
+import { privateAvatarAssets } from "@/lib/portrait/avatar-types";
 /**
  * Student Profile Avatar & Isolated Portrait API Route
  *
@@ -362,7 +363,7 @@ export async function GET(request: NextRequest) {
     }
 
     const payload = await readProfileAssets(user.id, supabase);
-    return NextResponse.json(payload, { status: 200 });
+    return NextResponse.json(privateAvatarAssets(payload), { status: 200 });
   } catch (err: any) {
     console.error("[AVATAR GET]", err?.message);
     return NextResponse.json(
@@ -492,7 +493,7 @@ export async function POST(request: NextRequest) {
             { status: 500 }
           );
         }
-        return NextResponse.json(partialPayload, { status: 200 });
+        return NextResponse.json(privateAvatarAssets(partialPayload), { status: 200 });
       }
     } else if (!useExistingOriginal) {
       return NextResponse.json({ error: "No file provided." }, { status: 400 });
@@ -622,7 +623,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(finalPayload, { status: 200 });
+    return NextResponse.json(privateAvatarAssets(finalPayload), { status: 200 });
   } catch (err: any) {
     console.error("[AVATAR POST]", err?.message);
     return NextResponse.json(

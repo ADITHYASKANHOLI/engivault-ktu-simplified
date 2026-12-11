@@ -1,4 +1,4 @@
-import { getPackageAccess, packageSignInRequired } from "@/lib/auth/package-access";
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import React from "react";
 import { ImageResponse } from "next/og";
 import { NextRequest, NextResponse } from "next/server";
@@ -132,7 +132,7 @@ function renderFallbackOgCard(input: {
  * using strict proportional contain-style scaling without cropping or distortion.
  */
 export async function GET(_request: NextRequest, { params }: RouteParams) {
-  if (!(await getPackageAccess())) return packageSignInRequired();
+  if (!(await getFileAccess())) return fileSignInRequired();
 
   const { slug } = await params;
   const pkg = await getPublishedPackageBySlug(slug);

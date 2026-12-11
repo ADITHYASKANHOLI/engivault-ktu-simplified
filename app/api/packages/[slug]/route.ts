@@ -1,4 +1,4 @@
-import { getPackageAccess, packageSignInRequired } from "@/lib/auth/package-access";
+import { getFileAccess, fileSignInRequired } from "@/lib/auth/file-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getPublishedPackageBySlug } from "@/lib/queries";
 import { mapPackageErrorToResponse } from "@/lib/packages/errors";
@@ -12,7 +12,7 @@ interface RouteParams {
 }
 
 export async function GET(_request: NextRequest, { params }: RouteParams) {
-  if (!(await getPackageAccess())) return packageSignInRequired();
+  if (!(await getFileAccess())) return fileSignInRequired();
 
   try {
     const { slug } = await params;
