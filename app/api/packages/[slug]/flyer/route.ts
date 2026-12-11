@@ -1,3 +1,4 @@
+import { getPackageAccess, packageSignInRequired } from "@/lib/auth/package-access";
 import { NextRequest, NextResponse } from "next/server";
 import { getPublishedPackageBySlug } from "@/lib/queries";
 import { loadPackageCoverBytes } from "@/lib/packages/flyer-server";
@@ -14,6 +15,8 @@ interface RouteParams {
  * Strictly returns 404 for drafts, archived packages, deleted packages, or unpublished subjects.
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  if (!(await getPackageAccess())) return packageSignInRequired();
+
   try {
     const { slug } = await params;
     const pkg = await getPublishedPackageBySlug(slug);
@@ -29,7 +32,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     const { searchParams } = new URL(request.url);
     const download = searchParams.get("download") === "1";
-    const hasVersion = Boolean(searchParams.get("v"));
     const safeName = `${(pkg.slug || "fole-package").replace(/[^a-z0-9-]/gi, "-")}-flyer.${loaded.ext}`;
 
     return new NextResponse(new Uint8Array(loaded.buffer), {
@@ -37,9 +39,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         "Content-Type": loaded.mimeType,
         "Content-Length": loaded.buffer.length.toString(),
         "Content-Disposition": download ? `attachment; filename="${safeName}"` : "inline",
-        "Cache-Control": hasVersion
-          ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=3600"
-          : "public, max-age=300, must-revalidate",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },
     });

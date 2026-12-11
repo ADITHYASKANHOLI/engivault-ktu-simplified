@@ -1,3 +1,4 @@
+import { getPackageAccess, packageSignInRequired } from "@/lib/auth/package-access";
 import React from "react";
 import { ImageResponse } from "next/og";
 import { NextRequest, NextResponse } from "next/server";
@@ -121,7 +122,7 @@ function renderFallbackOgCard(input: {
         </div>
       </div>
     ),
-    { width: CANVAS_W, height: CANVAS_H }
+    { width: CANVAS_W, height: CANVAS_H, headers: { "Cache-Control": "private, no-store" } }
   );
 }
 
@@ -130,7 +131,9 @@ function renderFallbackOgCard(input: {
  * Places the original arbitrary-ratio cover flyer inside a neutral FOLE-branded frame
  * using strict proportional contain-style scaling without cropping or distortion.
  */
-export async function GET(request: NextRequest, { params }: RouteParams) {
+export async function GET(_request: NextRequest, { params }: RouteParams) {
+  if (!(await getPackageAccess())) return packageSignInRequired();
+
   const { slug } = await params;
   const pkg = await getPublishedPackageBySlug(slug);
 
@@ -309,9 +312,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         width: CANVAS_W,
         height: CANVAS_H,
         headers: {
-          "Cache-Control": request.nextUrl.searchParams.has("v")
-            ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=3600"
-            : "public, max-age=300, must-revalidate",
+          "Cache-Control": "private, no-store",
         },
       }
     );

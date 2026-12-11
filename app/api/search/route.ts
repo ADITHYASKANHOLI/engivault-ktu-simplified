@@ -12,5 +12,5 @@ export async function GET(request: NextRequest) {
   }
 
   const results = await searchContent(q);
-  return NextResponse.json(results);
+  return NextResponse.json(results, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -1,7 +1,8 @@
+import { getPackageAccess, packageSignInUrl } from "@/lib/auth/package-access";
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -35,6 +36,7 @@ export async function generateMetadata({
   params,
 }: PublicPackagePageProps): Promise<Metadata> {
   const { slug } = await params;
+  if (!(await getPackageAccess())) return { title: "Sign in to view FOLE Packages" };
   const pkg = await getPublishedPackageBySlug(slug);
 
   if (!pkg) {
@@ -88,6 +90,7 @@ export default async function PublicPackageDetailPage({
   params,
 }: PublicPackagePageProps) {
   const { slug } = await params;
+  if (!(await getPackageAccess())) redirect(packageSignInUrl(`/packages/${encodeURIComponent(slug)}`));
   const pkg = await getPublishedPackageBySlug(slug);
 
   if (!pkg) {
@@ -322,10 +325,10 @@ export default async function PublicPackageDetailPage({
                 <ol className="space-y-3">
                   {materials.map((mat, index) => {
                     const isLink = mat.mime_type === "text/uri-list";
-                    const viewHref = `/api/materials/download?id=${encodeURIComponent(
+                    const viewHref = `/api/materials/download?package=${encodeURIComponent(pkg.slug)}&id=${encodeURIComponent(
                       mat.id
                     )}&inline=1`;
-                    const downloadHref = `/api/materials/download?id=${encodeURIComponent(
+                    const downloadHref = `/api/materials/download?package=${encodeURIComponent(pkg.slug)}&id=${encodeURIComponent(
                       mat.id
                     )}`;
 

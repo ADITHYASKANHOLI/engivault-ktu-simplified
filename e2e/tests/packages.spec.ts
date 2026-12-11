@@ -119,10 +119,27 @@ test.describe("FOLE Packages — End-to-End, Security, SSR OG & Sharing", () => 
     await expect(page).toHaveURL(/\/admin\/login(?:\?|$)/);
   });
 
-  test("2. Public visibility isolation: published seeded package renders cleanly; draft package is hidden everywhere", async ({
-    request,
+  test("Guests must sign in to access published packages", async ({ request, page }) => {
+    const pkg = `/api/packages/${SEED_PUB_SLUG}`;
+    for (const path of ["/api/packages", pkg, `${pkg}/flyer`, `${pkg}/og`,
+      `/api/materials/download?package=${SEED_PUB_SLUG}&id=test`]) {
+      expect((await request.get(`${BASE_URL}${path}`)).status()).toBe(401);
+    }
+
+    await page.goto(`${BASE_URL}/packages/${SEED_PUB_SLUG}`);
+    await expect(page).toHaveURL(url =>
+      url.searchParams.get("auth") === "login" &&
+      url.searchParams.get("returnTo") === `/packages/${SEED_PUB_SLUG}`
+    );
+    await expect(page.getByText(SEED_PUB_TITLE)).toHaveCount(0);
+  });
+
+  test("2. Signed-in visibility: published seeded package renders cleanly; draft package is hidden everywhere", async ({
     page,
   }) => {
+    const request = page.request;
+    test.skip(!TEST_ADMIN_CODE, "A test admin code is required to verify signed-in package access.");
+    expect(await loginAdmin(request)).toBe(true);
     // Public API list includes published Math bundle but excludes Draft Graphics bundle
     const listRes = await request.get(`${BASE_URL}/api/packages`);
     expect(listRes.status()).toBe(200);
@@ -170,9 +187,11 @@ test.describe("FOLE Packages — End-to-End, Security, SSR OG & Sharing", () => 
   });
 
   test("3. SSR Open Graph metadata, 1200x630 dynamic PNG OG endpoint, uncropped flyer, and sharing controls", async ({
-    request,
     page,
   }) => {
+    const request = page.request;
+    test.skip(!TEST_ADMIN_CODE, "A test admin code is required to verify signed-in package access.");
+    expect(await loginAdmin(request)).toBe(true);
     // Inspect raw SSR HTML for WhatsApp/Telegram link preview tags
     const ssrRes = await request.get(`${BASE_URL}/packages/${SEED_PUB_SLUG}`);
     expect(ssrRes.status()).toBe(200);

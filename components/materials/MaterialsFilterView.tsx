@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 interface MaterialsFilterViewProps {
   initialMaterials: Material[];
   initialPackages?: MaterialPackage[];
+  packageLoginUrl?: string | null;
   subjects: Subject[];
   departments: Department[];
   semesters: Semester[];
@@ -29,6 +30,7 @@ interface MaterialsFilterViewProps {
 export function MaterialsFilterView({
   initialMaterials,
   initialPackages = [],
+  packageLoginUrl,
   subjects,
   departments,
   semesters,
@@ -600,7 +602,14 @@ export function MaterialsFilterView({
       </div>
 
       {/* Results / Empty State */}
-      {totalVisible === 0 ? (
+      {viewMode === "packages" && packageLoginUrl ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:bg-slate-900">
+          <h2 className="font-bold">Sign in to view study packages</h2>
+          <a href={packageLoginUrl} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white">
+            Sign in to FOLE
+          </a>
+        </div>
+      ) : totalVisible === 0 ? (
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800 p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4">
           <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
             {viewMode === "packages" ? (

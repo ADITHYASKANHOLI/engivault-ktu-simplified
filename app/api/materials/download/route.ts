@@ -1,8 +1,9 @@
+import { getPackageAccess, packageSignInRequired } from "@/lib/auth/package-access";
 import { materialLink } from "@/lib/utils/material-link";
 import { NextRequest, NextResponse } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getPublishedMaterialsForCatalog, getAllMaterials } from "@/lib/queries";
+import { getPublishedMaterialsForCatalog, getAllMaterials, getPublishedPackageBySlug } from "@/lib/queries";
 import { getAdminSession } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
@@ -25,6 +26,15 @@ export async function GET(request: NextRequest) {
 
   if (!path && !id) {
     return NextResponse.json({ error: "Missing material path or id" }, { status: 400 });
+  }
+
+  const packageSlug = searchParams.get("package");
+  if (packageSlug !== null) {
+    if (!(await getPackageAccess())) return packageSignInRequired();
+    const pkg = await getPublishedPackageBySlug(packageSlug);
+    if (!id || !pkg?.materials?.some(material => material.id === id)) {
+      return NextResponse.json({ error: "Package material not found." }, { status: 404 });
+    }
   }
 
   // Prevent path traversal attempts
@@ -82,7 +92,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "Failed to generate download authorization" }, { status: 500 });
       }
 
-      return NextResponse.redirect(signedData.signedUrl, 302);
+      return NextResponse.redirect(signedData.signedUrl, { status: 302, headers: { "Cache-Control": "private, no-store" } });
     } catch (err) {
       console.error("[MATERIALS DOWNLOAD] Error:", err);
       return NextResponse.json({ error: "Internal download error" }, { status: 500 });
