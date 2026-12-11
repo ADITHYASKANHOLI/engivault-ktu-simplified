@@ -1,3 +1,4 @@
+import { getPackageAccess } from "@/lib/auth/package-access";
 import {
   Material,
   MaterialPackage,
@@ -354,6 +355,9 @@ export interface PublicPackageFilter {
 export async function getPublishedPackagesForCatalog(
   filter?: PublicPackageFilter
 ): Promise<MaterialPackage[]> {
+  const access = await getPackageAccess();
+  if (!access) return [];
+
   let packages: MaterialPackage[] = [];
 
   if (!isSupabaseConfigured()) {
@@ -366,7 +370,7 @@ export async function getPublishedPackagesForCatalog(
     packages = await buildPublishedPackagesFallback();
   } else {
     try {
-      const supabase = await createServerSupabase();
+      const supabase = access === "admin" ? createAdminClient() : await createServerSupabase();
       const { data: rawPkgs, error: pkgErr } = await supabase
         .from("material_packages")
         .select(`

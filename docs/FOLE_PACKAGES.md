@@ -1,6 +1,6 @@
 # FOLE Packages — Study Material Package Management System
 
-**FOLE Packages** is a curated study material bundle subsystem built inside FOLE WEB (`ENGIVAULT`). It enables administrators to bundle subject-scoped academic materials (notes, previous year questions, slides, archives) behind an uncropped promotional flyer and a permanent, richly shareable public landing page (`/packages/[slug]`).
+**FOLE Packages** is a curated study material bundle subsystem built inside FOLE WEB (`ENGIVAULT`). It enables administrators to bundle subject-scoped academic materials (notes, previous year questions, slides, archives) behind an uncropped promotional flyer and a permanent landing page for signed-in FOLE users (`/packages/[slug]`).
 
 ---
 
@@ -46,6 +46,8 @@ Apply `supabase/migrations/017_fole_packages.sql` against your Supabase PostgreS
    - `SECURITY DEFINER` transactional RPCs (`rpc_package_add_materials`, `rpc_package_reorder_materials`, `rpc_package_publish`) and `app_private.get_material_canonical_subject`, with execution revoked from `public`, `anon`, and `authenticated` and granted solely to `service_role`.
 
 ---
+
+Apply `018_require_package_sign_in.sql` after migration 017 to remove guest access through the Supabase Data API. Package links return guests to the requested package after sign-in. Package covers and social preview images also require a session. Public materials listed separately in FOLE and permissions on third-party documents are controlled independently.
 
 ## 3. Environment Variables & Vercel Configuration
 
